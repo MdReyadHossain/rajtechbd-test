@@ -1,0 +1,66 @@
+# ==========================================
+# Monorepo Root .gitignore (Frontend & Backend)
+# ==========================================
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Lockfiles (matching existing frontend/backend setup; remove if you want lockfiles tracked)
+package-lock.json
+yarn.lock
+
+# Environment variables (keep example templates)
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.local
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Shared build outputs, test artifacts & caches
+dist/
+dist-ssr/
+build/
+coverage/
+*.tsbuildinfo
+.eslintcache
+.cache/
+
+# Frontend (Vite + React + Husky)
+frontend/dist/
+frontend/dist-ssr/
+frontend/build/
+frontend/.vite/
+frontend/.eslintcache
+frontend/.husky/_/
+
+# Backend (NestJS + TypeScript + Jest)
+backend/dist/
+backend/build/
+backend/coverage/
+backend/*.tsbuildinfo
+backend/.eslintcache
+backend/tmp/
+backend/temp/
+
+# Editor & OS files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

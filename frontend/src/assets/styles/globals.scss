@@ -1,0 +1,124 @@
+@import 'variable';
+@import 'quill-mention';
+@import 'slick-carousel/slick/slick.css';
+@import 'slick-carousel/slick/slick-theme.css';
+
+.color-primary {
+    color: #346fef;
+}
+
+.color-ash {
+    color: #6f7c87;
+}
+
+.slick-slide > div {
+    margin: 0 10px;
+}
+
+.slick-list {
+    margin: 0 -5px;
+}
+
+.d-none {
+    display: none !important;
+}
+
+section {
+    padding: 50px 0;
+}
+
+.cursor-pointer {
+    cursor: pointer;
+}
+
+.img-responsive {
+    width: 100%;
+    height: auto;
+}
+
+.rbc-event,
+.rbc-day-slot .rbc-background-event {
+    background-color: #346fef !important;
+    font-size: 14px;
+    padding: 2px 10px;
+}
+
+.rbc-overlay > * + * {
+    margin-top: 3px !important;
+}
+
+.text-transform-none {
+    text-transform: none !important;
+}
+
+.text-capitalize {
+    text-transform: capitalize;
+}
+
+.text-center {
+    text-align: center;
+}
+
+.full-width-range-picker {
+    .MuiFormControl-root {
+        width: 100%;
+    }
+}
+
+.text-decoration-none {
+    text-decoration: none !important;
+}
+
+.text-underline {
+    text-decoration: underline;
+}
+
+.text-hover-underline {
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.text-truncate {
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.pricing-select-dropdown {
+    text-align: left;
+}
+
+.create-select {
+    .create-select-field__control {
+        background-color: #fafafa;
+        border-radius: 8px;
+    }
+
+    .create-select-field__menu-list {
+        .create-select-field__option {
+            font-size: 15px;
+        }
+
+        .create-select-field__option--is-selected,
+        .create-select-field__option--is-focused {
+            cursor: pointer;
+            color: #1d2939;
+            background-color: rgba(52, 111, 239, 0.08);
+        }
+    }
+}
+
+input::-webkit-calendar-picker-indicator {
+    width: 82%;
+    position: absolute;
+    cursor: pointer;
+    opacity: 0;
+    z-index: 99;
+}
+
+@-moz-document url-prefix() {
+    .chrome-only-adornment {
+        display: none !important;
+    }
+}

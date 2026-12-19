@@ -1,0 +1,13 @@
+{
+    "trailingComma": "es5",
+    "bracketSpacing": true,
+    "printWidth": 140,
+    "tabWidth": 4,
+    "useTabs": false,
+    "semi": true,
+    "singleQuote": true,
+    "jsxSingleQuote": true,
+    "editor.codeActionsOnSave": {
+        "source.organizeImports": false
+    }
+}

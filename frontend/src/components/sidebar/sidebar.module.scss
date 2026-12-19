@@ -1,0 +1,41 @@
+//.logoWrapper {
+//    align-items: stretch;
+//    background: #fff;
+//    border-radius: 6px;
+//    box-shadow: 0 1px 3px 0 #0000001a;
+//    display: flex;
+//    height: 32px;
+//    min-width: 32px;
+//    transition: opacity 0.24s;
+//    width: 32px;
+//    img {
+//        height: 100%;
+//        object-fit: contain;
+//        padding: 4px;
+//        width: 100%;
+//    }
+//}
+
+.sidebarMenuList {
+    padding-right: 0 !important;
+
+    :global(.MuiListItemButton-root) {
+        transition: all 0.5s;
+
+        &:hover {
+            background-color: transparent !important;
+
+            :global(.MuiListItemIcon-root svg) {
+                fill: #346fef;
+            }
+
+            :global(.MuiListItemText-root) {
+                color: #346fef;
+            }
+        }
+    }
+
+    :global(.Mui-selected) {
+        background-color: transparent !important;
+    }
+}

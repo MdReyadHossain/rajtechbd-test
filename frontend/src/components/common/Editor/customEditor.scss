@@ -1,0 +1,30 @@
+.ql-toolbar.ql-snow {
+    border-color: rgba(29, 41, 57, 0.12);
+    border-radius: 8px 8px 0 0;
+    padding: 0;
+}
+
+.ql-container.ql-snow {
+    border-radius: 0 0 8px 8px;
+    min-height: max-content;
+    height: 100%;
+    max-height: 100%;
+    font-size: 15px;
+    overflow-y: auto;
+    color: #1d2939;
+    border-color: rgba(29, 41, 57, 0.12);
+    background-color: #fafafa;
+
+    &.ql-editor {
+        padding: 8px 13px;
+    }
+}
+
+.ql-snow .ql-formats {
+    padding: 4px;
+    margin-right: 0;
+
+    &:last-of-type {
+        border-right: none;
+    }
+}
