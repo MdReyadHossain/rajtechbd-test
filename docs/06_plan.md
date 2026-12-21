@@ -52,13 +52,13 @@
 
 ## Milestone 4: Mid-Route Cooling Failures, Local AI Rescue Planner & Override Control
 
-* \[ \] Implement `src/modules/incidents/iot-alerts.controller.ts` (`POST /api/iot/alerts`) with `DTOs/` validation, strict idempotency, and active-incident deduplication.
-* \[ \] Implement `src/modules/incidents/rescue-plans/` (`rescue-planner.interface.ts`, `rescue-plans.service.ts`, `rescue-plans.repository.ts`, `rescue-plans.module.ts`) Stage 1: Deterministic constraint filter (exact `temp_zone` match, `ACTIVE` status, verified spare pallets, and Haversine-based `etaMinutes < remainingSpoilageMinutes`).
-* \[ \] Implement `src/modules/incidents/rescue-plans/` Stage 2: 100% local AI weighted scoring engine (Spoilage Margin 45%, Single-Truck Bonus 25%, Hub Alignment 20%, Capacity Fit 10%) generating ranked single/split rescue plans with structured natural-language rationale (zero paid API keys).
-* \[ \] Implement `src/modules/incidents/` (`DTOs/`, `incidents.controller.ts`, `incidents.service.ts`, `incidents.repository.ts`, `incidents.module.ts`) exposing `GET /api/incidents` returning open/resolved incidents with ranked rescue plans and deterministic safety flags.
-* \[ \] Implement `POST /api/incidents/:id/approve` with optimistic concurrency control (`WHERE id = :id AND version = :expectedVersion AND status = 'OPEN'`), Stage 3 transactional capacity re-verification (`SELECT ... FOR UPDATE`), `409 Conflict` for losing dispatchers, and immutable audit logging for both winners and losers.
-* \[ \] Implement `src/modules/events/` (`events.controller.ts`, `events.service.ts`, `events.module.ts`) exposing `GET /api/events/stream` (`@Sse()`) broadcasting real-time `CAPACITY_UPDATED`, `INCIDENT_CREATED`, `INCIDENT_RESOLVED`, and `AUDIT_LOG_CREATED` events.
-* \[ \] **Verification:** Run automated race-condition test firing two competing approvals at the exact same millisecond and confirm exactly one `200 OK`, one `409 Conflict`, zero double-dispatched trucks, and both attempts logged in `audit_logs`.
+- [x] Implement `src/modules/incidents/iot-alerts.controller.ts` (`POST /api/iot/alerts`) with `DTOs/` validation, strict idempotency, and active-incident deduplication.
+- [x] Implement `src/modules/incidents/rescue-plans/` (`rescue-planner.interface.ts`, `rescue-plans.service.ts`, `rescue-plans.repository.ts`, `rescue-plans.module.ts`) Stage 1: Deterministic constraint filter (exact `temp_zone` match, `ACTIVE` status, verified spare pallets, and Haversine-based `etaMinutes < remainingSpoilageMinutes`).
+- [x] Implement `src/modules/incidents/rescue-plans/` Stage 2: 100% local AI weighted scoring engine (Spoilage Margin 45%, Single-Truck Bonus 25%, Hub Alignment 20%, Capacity Fit 10%) generating ranked single/split rescue plans with structured natural-language rationale (zero paid API keys).
+- [x] Implement `src/modules/incidents/` (`DTOs/`, `incidents.controller.ts`, `incidents.service.ts`, `incidents.repository.ts`, `incidents.module.ts`) exposing `GET /api/incidents` returning open/resolved incidents with ranked rescue plans and deterministic safety flags.
+- [x] Implement `POST /api/incidents/:id/approve` with optimistic concurrency control (`WHERE id = :id AND version = :expectedVersion AND status = 'OPEN'`), Stage 3 transactional capacity re-verification (`SELECT ... FOR UPDATE`), `409 Conflict` for losing dispatchers, and immutable audit logging for both winners and losers.
+- [x] Implement `src/modules/events/` (`events.controller.ts`, `events.service.ts`, `events.module.ts`) exposing `GET /api/events/stream` (`@Sse()`) broadcasting real-time `CAPACITY_UPDATED`, `INCIDENT_CREATED`, `INCIDENT_RESOLVED`, and `AUDIT_LOG_CREATED` events.
+- [x] **Verification:** Run automated race-condition test firing two competing approvals at the exact same millisecond and confirm exactly one `200 OK`, one `409 Conflict`, zero double-dispatched trucks, and both attempts logged in `audit_logs`.
 
 ---
 

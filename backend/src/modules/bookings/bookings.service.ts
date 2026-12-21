@@ -1,9 +1,10 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { DataSource } from 'typeorm';
 import { Truck } from '../../db/entities/truck.entity';
 import { TruckStatus } from '../../db/enums/cold-chain.enums';
 import { AuditService } from '../audit/audit.service';
+import { EventsService } from '../events/events.service';
 import { BookingsRepository } from './bookings.repository';
 import { CreateBookingDto } from './DTOs/create-booking.dto';
 import {
@@ -55,6 +56,7 @@ export class BookingsService {
         private readonly bookingsRepository: BookingsRepository,
         private readonly idempotencyService: IdempotencyService,
         private readonly auditService: AuditService,
+        @Optional() private readonly eventsService?: EventsService,
     ) {}
 
     async createBooking(
@@ -232,6 +234,21 @@ export class BookingsService {
                         await markCompletedInTx(manager, HttpStatus.CREATED, responsePayload);
 
                         return responsePayload;
+                    });
+
+                    this.eventsService?.emit('BOOKING_CONFIRMED', {
+                        shipmentId: responseBody.shipment?.id,
+                        referenceCode: responseBody.shipment?.referenceCode,
+                        totalPallets: responseBody.shipment?.totalPallets,
+                    });
+                    this.eventsService?.emit('CAPACITY_UPDATED', {
+                        reason: 'BOOKING_CONFIRMED',
+                        shipmentId: responseBody.shipment?.id,
+                    });
+                    this.eventsService?.emit('AUDIT_LOG_CREATED', {
+                        eventType: 'BOOKING_CONFIRMED',
+                        actor,
+                        entityId: responseBody.shipment?.id,
                     });
 
                     return {
