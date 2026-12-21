@@ -1,11 +1,11 @@
-import { IPaginationResponse } from 'src/interfaces/core.interface';
+import { IPaginationResponse } from '../interfaces/core.interface';
 import { SelectQueryBuilder, ObjectLiteral } from 'typeorm';
 
 export const paginateData = async <T extends ObjectLiteral>(
     queryBuilder: SelectQueryBuilder<T>,
     page: number = 1,
     perPage: number = 10,
-    deleteKeys: string[] = []
+    deleteKeys: string[] = [],
 ): Promise<IPaginationResponse<T>> => {
     queryBuilder.orderBy(`${queryBuilder.alias}.id`, 'DESC');
 
@@ -14,7 +14,7 @@ export const paginateData = async <T extends ObjectLiteral>(
         .take(perPage)
         .getManyAndCount();
 
-    const sanitizedData = data.map(item => {
+    const sanitizedData = data.map((item) => {
         const entries = Object.entries(item).filter(([key]) => !deleteKeys.includes(key));
         return Object.fromEntries(entries) as T;
     });
@@ -26,7 +26,7 @@ export const paginateData = async <T extends ObjectLiteral>(
         perPage: Number(perPage),
         pages: Math.ceil(total / perPage),
     };
-}
+};
 
 export function mapDtoToEntity<TDto, TEntity>(dto: TDto, entity: TEntity): TEntity {
     if (typeof entity === 'object' && entity !== null) {

@@ -12,9 +12,3 @@ export interface IServiceReturn<T> {
     message: string;
     data?: T;
 }
-
-export enum GenderEnum {
-    male,
-    female,
-    other
-}

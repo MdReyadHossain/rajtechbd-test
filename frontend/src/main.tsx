@@ -1,22 +1,10 @@
-import { Provider } from 'react-redux';
-import { CssBaseline } from 'convertupleads-theme';
-import { ThemeProvider } from 'convertupleads-theme';
-import store from './state/store.ts';
+import React from 'react';
 import ReactDOM from 'react-dom/client';
-import '../src/assets/styles/globals.scss';
-import App from './App.tsx';
-import MainAppProvider from './MainAppProvider.tsx';
-import './i18n';
+import App from './App';
+import './index.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-    <>
-        <ThemeProvider>
-            <CssBaseline />
-            <Provider store={store}>
-                <MainAppProvider>
-                    <App />
-                </MainAppProvider>
-            </Provider>
-        </ThemeProvider>
-    </>
+    <React.StrictMode>
+        <App />
+    </React.StrictMode>,
 );

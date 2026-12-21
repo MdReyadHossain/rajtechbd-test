@@ -1,85 +1,84 @@
-# Rajtech Task
+# Cold-Chain Cargo Capacity & Emergency Re-allocation Platform
 
-Monorepo containing both the **Frontend** (React + TypeScript + Vite) and **Backend** (NestJS + TypeScript + PostgreSQL/TypeORM) applications in a single repository.
+Single-command Docker build & run:
+
+```bash
+docker compose up --build
+```
+
+Monorepo containing both the **Frontend** (React + TypeScript + Vite) and **Backend** (NestJS + TypeORM + PostgreSQL) applications in a single repository, with zero authentication and zero external cloud/API dependencies.
 
 ---
 
 ## Repository Structure
 
 ```text
-root/
-├── frontend/                     # React + TypeScript + Vite client application
-│   ├── .husky/                   # Git pre-commit hooks (lint-staged)
-│   ├── public/                   # Static public assets (.htaccess, vite.svg)
-│   ├── src/                      # Frontend source code
-│   │   ├── assets/               # Global assets, images, and styles (global/, images/, styles/)
-│   │   ├── components/           # UI components (auth/, common/, layouts/, sidebar/, user/)
-│   │   ├── helpers/              # Constants, utilities, and validation (constant/, utils/, validation/)
-│   │   ├── hooks/                # Custom React hooks (useAuthCheck, useBoolean, useCopyToClipboard)
-│   │   ├── interface/            # TypeScript interfaces (folder, font, response)
-│   │   ├── locales/              # i18n translation files (en, es, fr, pt)
-│   │   ├── routes/               # Public and authenticated route definitions
-│   │   ├── services/             # API clients (api/) and storage/domain services
-│   │   ├── state/                # Redux Toolkit store, Redux-Saga, and feature slices
-│   │   │   └── features/         # State slices (fonts, localState, snackbar, userAuth, users)
-│   │   ├── App.tsx               # Root application component
-│   │   ├── i18n.ts               # i18next localization setup
-│   │   ├── main.tsx              # Application entry point
-│   │   └── MainAppProvider.tsx   # Global context/store providers
-│   ├── .env.example              # Frontend environment variable template
-│   ├── .eslintrc.cjs             # ESLint configuration
-│   ├── .gitignore                # Frontend-specific ignore rules
-│   ├── .prettierignore           # Prettier ignore rules
-│   ├── .prettierrc               # Prettier formatting configuration
-│   ├── index.html                # HTML entry template
-│   ├── package.json              # Frontend dependencies and npm scripts
-│   ├── tsconfig.json             # TypeScript configuration
-│   ├── tsconfig.node.json        # Node/Vite TypeScript configuration
-│   └── vite.config.ts            # Vite bundler configuration
+rajtech-task/
+├── docs/                                   # Product, flow, UI, technical, DB, and execution specs
+│   ├── 01_prd.md                           # Product Requirements Document
+│   ├── 02_app_flow.md                      # End-to-end concurrency & triage flows
+│   ├── 03_ui_spec.md                       # Operations Console & Chaos Simulators UI spec
+│   ├── 04_trd.md                           # Technical architecture & module conventions
+│   ├── 05_db_schema.md                     # PostgreSQL schema & src/db/ entity layout
+│   └── 06_plan.md                          # Milestone-by-milestone execution checklist
 │
-├── backend/                      # NestJS + TypeScript REST API server
-│   ├── src/                      # Backend source code
-│   │   ├── common/               # Global JWT guard, exception filter, and auth decorators
-│   │   ├── constants/            # Core and Cloudinary constants
-│   │   ├── interfaces/           # Shared TypeScript interfaces
-│   │   ├── modules/              # Feature modules
-│   │   │   ├── auth/             # Authentication & JWT authorization
-│   │   │   ├── cloudinary/       # Media/file upload integration with Cloudinary
-│   │   │   ├── tasks/            # Task management endpoints & logic
-│   │   │   └── users/            # User management endpoints & entities
-│   │   ├── services/             # Shared services (mail.service.ts)
-│   │   ├── utils/                # Core, email, response, random string, and sanitization helpers
-│   │   ├── app.module.ts         # Root NestJS module (Config, TypeORM, Mailer, Schedule, Modules)
-│   │   └── main.ts               # Server bootstrap, CORS, ValidationPipe, and Swagger (/api)
-│   ├── .env.example              # Backend environment variable template
-│   ├── .gitignore                # Backend-specific ignore rules
-│   ├── .prettierrc               # Prettier formatting configuration
-│   ├── eslint.config.mjs         # ESLint configuration
-│   ├── nest-cli.json             # NestJS CLI configuration
-│   ├── package.json              # Backend dependencies, scripts, and Jest config
-│   ├── tsconfig.build.json       # Production build TypeScript config
-│   └── tsconfig.json             # TypeScript configuration
+├── backend/                                # NestJS + TypeScript + TypeORM REST & SSE API
+│   ├── src/
+│   │   ├── db/                             # Centralized TypeORM data layer
+│   │   │   ├── data-source.ts              # TypeORM DataSource (synchronize: false)
+│   │   │   ├── enums/                      # PostgreSQL enums (*.enum.ts)
+│   │   │   ├── entities/                   # Centralized TypeORM entities (*.entity.ts)
+│   │   │   ├── migrations/                 # Timestamped TypeORM migrations
+│   │   │   ├── seed.service.ts             # Idempotent seed service
+│   │   │   └── seed.ts                     # CLI seed entrypoint executed on container boot
+│   │   ├── modules/                        # Feature modules (DTOs/ + repository + service + controller + module)
+│   │   │   ├── health/                     # GET /api/health
+│   │   │   ├── fleet/                      # GET /api/trucks, GET /api/hubs
+│   │   │   ├── bookings/                   # POST /api/bookings (+ idempotency/ sub-feature)
+│   │   │   ├── incidents/                  # POST /api/iot/alerts, GET/POST /api/incidents (+ rescue-plans/)
+│   │   │   ├── audit/                      # GET /api/audit-logs (append-only audit trail)
+│   │   │   ├── events/                     # GET /api/events/stream (@Sse())
+│   │   │   └── simulator/                  # POST /api/admin/reset & chaos test helpers
+│   │   ├── common/                         # Global HttpExceptionFilter & shared utilities
+│   │   ├── constants/                      # Shared HTTP & domain constants
+│   │   ├── interfaces/                     # Shared TypeScript interfaces
+│   │   ├── utils/                          # Core & response utilities
+│   │   ├── app.module.ts                   # Root NestJS module
+│   │   └── main.ts                         # Bootstrap: ValidationPipe, HttpExceptionFilter, CORS, Swagger (/swagger & /swagger/index.html)
+│   ├── Dockerfile                          # Multi-stage Node 22 build + auto migration & seed startup
+│   ├── docker-entrypoint.sh                # Runs migration:run -> seed -> node dist/main
+│   ├── .env.example                        # Local PostgreSQL environment template
+│   └── package.json                        # Backend dependencies, TypeORM scripts, and Jest config
 │
-├── .gitignore                    # Root monorepo ignore rules for frontend & backend
-└── README.md                     # Project structure and overview
+├── frontend/                               # React + Vite + TypeScript Operations Console
+│   ├── public/                             # Static public assets
+│   ├── src/
+│   │   ├── services/api/                   # Axios API client (/api base URL)
+│   │   ├── App.tsx                         # Operations Console root application
+│   │   ├── main.tsx                        # React entry point
+│   │   └── index.css                       # Dark-mode Operations Console styles
+│   ├── Dockerfile                          # Multi-stage Vite build served via Nginx
+│   ├── nginx.conf                          # Reverse proxy /api/* -> backend:3000 (SSE proxy_buffering off)
+│   ├── .env.example                        # Frontend environment template
+│   ├── vite.config.ts                      # Vite config with /api dev proxy
+│   └── package.json                        # Frontend dependencies and build scripts
+│
+├── docker-compose.yml                      # Single-command stack: postgres, backend, frontend
+├── .gitignore                              # Unified root monorepo ignore rules
+└── README.md                               # Project overview and folder structure
 ```
 
 ---
 
 ## Short Descriptions
 
-### Frontend (`frontend/`)
-- **Stack**: React 18, TypeScript, Vite, Material UI (`@mui/material`), Redux Toolkit, Redux-Saga, React Router, Axios, React Hook Form, and `i18next`.
-- **Architecture**:
-  - **`components/` & `routes/`**: Separates public and authenticated routes alongside reusable layout, sidebar, auth, and user UI components.
-  - **`state/` & `services/`**: Manages global state with Redux Toolkit + Redux-Saga (`fonts`, `localState`, `snackbar`, `userAuth`, `users`) and handles HTTP requests, cookies, and browser storage (`LocalStorage`, `SessionStorage`).
-  - **`locales/` & `helpers/`**: Provides multi-language support (`en`, `es`, `fr`, `pt`) and shared constants/validation utilities.
-  - **Tooling**: Configured with ESLint, Prettier, and Husky (`pre-commit` via `lint-staged`).
-
 ### Backend (`backend/`)
-- **Stack**: NestJS 11, TypeScript, TypeORM with PostgreSQL (`pg`), JWT (`@nestjs/jwt`), Swagger (`@nestjs/swagger`), Nodemailer (`@nestjs-modules/mailer`), `@nestjs/schedule`, Multer, and Cloudinary.
-- **Architecture**:
-  - **`modules/`**: Modular domain structure covering `auth` (JWT authentication), `users` (user management), `tasks` (task management), and `cloudinary` (image/file uploads).
-  - **`common/`**: Enforces global authentication (`JwtAuthGuard`), public route opt-out (`@Public()`), Swagger auth decorators, and uniform error handling (`HttpExceptionFilter`).
-  - **`services/` & `utils/`**: Provides email sending (`mail.service.ts`) and shared utilities for API responses, email formatting, random strings, and secret key removal.
-  - **Entry (`main.ts` / `app.module.ts`)**: Enables CORS, global `ValidationPipe`, PostgreSQL/TypeORM connection, scheduled jobs, and Swagger API docs at `/api`.
+- **Stack**: NestJS 11, TypeScript, TypeORM (`synchronize: false`) with PostgreSQL 16 (`pg`), Swagger (`/swagger` and `/swagger/index.html`), Jest.
+- **Folder Convention**:
+  - **`src/db/`**: Centralizes `data-source.ts`, PostgreSQL `enums/`, all TypeORM `entities/*.entity.ts`, timestamped `migrations/`, and idempotent `seed.service.ts` / `seed.ts`.
+  - **`src/modules/<feature>/`**: Each domain module encapsulates its own `DTOs/` folder, `*.repository.ts`, `*.service.ts`, `*.controller.ts`, and `*.module.ts` (with nested sub-feature folders such as `bookings/idempotency/` and `incidents/rescue-plans/`).
+- **Concurrency & Reliability**: Row-level locking (`SELECT ... FOR UPDATE`) with deterministic lock ordering, DB-enforced idempotency keys, optimistic concurrency control (`version`), append-only audit logs, and a 100% local deterministic-first AI rescue planner.
+
+### Frontend (`frontend/`)
+- **Stack**: React 18, TypeScript, Vite, Axios, served in Docker via Nginx (`:5173`) with `/api/*` reverse-proxied to `backend:3000` (`proxy_buffering off;` for live SSE).
+- **Architecture**: Direct-load dark-mode Operations Console (zero login/auth screens) displaying live fleet capacity, emergency triage with local AI rescue plans, 4 one-click chaos simulators, and the real-time immutable audit trail.

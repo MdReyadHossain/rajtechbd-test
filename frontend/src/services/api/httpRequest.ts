@@ -1,51 +1,23 @@
-import axios, { AxiosError, AxiosResponse } from 'axios';
-import ResponseInterface, { ErrorResponseInterface } from '../../interface/response.interface';
+import axios from 'axios';
 
-// ## handle http request response
-export const responseBody = (response: AxiosResponse) => {
-    return response.data;
-};
+export const API_BASE_URL = import.meta.env.VITE_BACKEND_API_URL || '/api';
 
-// ## handle http request error
-export const errorResponseBody = (error: AxiosError) => {
-    // console.log('error.response:: ', error.response);
-    if (error.response) {
-        // The request was made and the server responded with a status code
-        // that falls out of the range of 2xx
-
-        const response = error.response.data as ErrorResponseInterface;
-        if (response?.code === 401) {
-            window.userLogOut();
-        }
-        return response;
-    }
-
-    return error.request;
-};
-
-const axiosInstance = axios.create({
-    baseURL: import.meta.env.VITE_BACKEND_API_URL,
+export const apiClient = axios.create({
+    baseURL: API_BASE_URL,
     timeout: 10000,
+    headers: {
+        'Content-Type': 'application/json',
+    },
 });
 
-const httpRequest = {
-    get: <T>(url = '', params = {}) =>
-        axiosInstance.get<ResponseInterface<T>>(url, { params: params }).then(responseBody).catch(errorResponseBody),
+export interface HealthResponse {
+    status: string;
+    service: string;
+    database: string;
+    timestamp: string;
+}
 
-    post: <T>(url = '', body = {}) => axiosInstance.post<ResponseInterface<T>>(url, body).then(responseBody).catch(errorResponseBody),
-
-    put: <T>(url = '', body = {}) => axiosInstance.put<ResponseInterface<T>>(url, body).then(responseBody).catch(errorResponseBody),
-
-    patch: <T>(url = '', body = {}) => axiosInstance.patch<ResponseInterface<T>>(url, body).then(responseBody).catch(errorResponseBody),
-
-    delete: <T>(url = '', params = {}, body = {}) =>
-        axiosInstance
-            .delete<ResponseInterface<T>>(url, {
-                data: body,
-                params: params,
-            })
-            .then(responseBody)
-            .catch(errorResponseBody),
-};
-
-export default httpRequest;
+export async function fetchHealth(): Promise<HealthResponse> {
+    const response = await apiClient.get<HealthResponse>('/health');
+    return response.data;
+}
