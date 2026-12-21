@@ -1,0 +1,285 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { randomBytes } from 'crypto';
+import { DataSource } from 'typeorm';
+import { Truck } from '../../db/entities/truck.entity';
+import { TruckStatus } from '../../db/enums/cold-chain.enums';
+import { AuditService } from '../audit/audit.service';
+import { BookingsRepository } from './bookings.repository';
+import { CreateBookingDto } from './DTOs/create-booking.dto';
+import {
+    IdempotencyExecutionResult,
+    IdempotencyService,
+} from './idempotency/idempotency.service';
+
+class BookingDomainError extends Error {
+    constructor(
+        public readonly statusCode: number,
+        public readonly reasonCode: string,
+        message: string,
+        public readonly details: Record<string, unknown>,
+    ) {
+        super(message);
+        this.name = 'BookingDomainError';
+    }
+}
+
+export interface BookingResponseBody extends Record<string, unknown> {
+    status: boolean;
+    code: number;
+    message: string;
+    rolledBack?: boolean;
+    reasonCode?: string;
+    shipment?: {
+        id: string;
+        referenceCode: string;
+        cargoType: string;
+        tempZone: string;
+        totalPallets: number;
+        spoilageWindowMinutes: number;
+        status: string;
+        allocations: Array<{
+            id: string;
+            truckId: string;
+            truckCode: string;
+            pallets: number;
+            remainingAvailablePallets: number;
+        }>;
+    };
+    details?: Record<string, unknown>;
+}
+
+@Injectable()
+export class BookingsService {
+    constructor(
+        private readonly dataSource: DataSource,
+        private readonly bookingsRepository: BookingsRepository,
+        private readonly idempotencyService: IdempotencyService,
+        private readonly auditService: AuditService,
+    ) {}
+
+    async createBooking(
+        idempotencyKey: string,
+        dto: CreateBookingDto,
+    ): Promise<IdempotencyExecutionResult<BookingResponseBody>> {
+        const actor = dto.actor?.trim() || 'ERP-API';
+
+        return this.idempotencyService.execute<BookingResponseBody>({
+            key: idempotencyKey,
+            endpoint: 'POST /api/bookings',
+            actor,
+            handler: async ({ markCompletedInTx }) => {
+                // Aggregate duplicate truckIds inside the same booking request and sort deterministically
+                const palletsByTruckId = new Map<string, number>();
+                for (const leg of dto.legs) {
+                    palletsByTruckId.set(
+                        leg.truckId,
+                        (palletsByTruckId.get(leg.truckId) ?? 0) + leg.pallets,
+                    );
+                }
+
+                const sortedTruckIds = [...palletsByTruckId.keys()].sort((a, b) =>
+                    a.localeCompare(b),
+                );
+                const isSplitShipment = sortedTruckIds.length > 1 || dto.legs.length > 1;
+                const totalPallets = [...palletsByTruckId.values()].reduce(
+                    (sum, count) => sum + count,
+                    0,
+                );
+                const referenceCode =
+                    dto.referenceCode?.trim() ||
+                    `SHP-${Date.now()}-${randomBytes(3).toString('hex').toUpperCase()}`;
+
+                try {
+                    const responseBody = await this.dataSource.transaction(async (manager) => {
+                        const lockedTrucks =
+                            await this.bookingsRepository.lockTrucksInDeterministicOrder(
+                                manager,
+                                sortedTruckIds,
+                            );
+                        const trucksById = new Map<string, Truck>(
+                            lockedTrucks.map((t) => [t.id, t]),
+                        );
+
+                        // Validate ALL legs before deducting a single pallet
+                        for (const truckId of sortedTruckIds) {
+                            const requestedPallets = palletsByTruckId.get(truckId)!;
+                            const truck = trucksById.get(truckId);
+
+                            if (!truck) {
+                                throw new BookingDomainError(
+                                    HttpStatus.UNPROCESSABLE_ENTITY,
+                                    'TRUCK_NOT_FOUND',
+                                    `Truck ${truckId} does not exist`,
+                                    { truckId, requestedPallets },
+                                );
+                            }
+
+                            if (truck.status !== TruckStatus.ACTIVE) {
+                                throw new BookingDomainError(
+                                    HttpStatus.CONFLICT,
+                                    'TRUCK_NOT_ACTIVE',
+                                    `Truck ${truck.code} is not ACTIVE (current status: ${truck.status})`,
+                                    {
+                                        truckId: truck.id,
+                                        truckCode: truck.code,
+                                        truckStatus: truck.status,
+                                        requestedPallets,
+                                    },
+                                );
+                            }
+
+                            if (truck.tempZone !== dto.tempZone) {
+                                throw new BookingDomainError(
+                                    HttpStatus.UNPROCESSABLE_ENTITY,
+                                    'TEMP_ZONE_MISMATCH',
+                                    `Temperature zone mismatch on ${truck.code}: required ${dto.tempZone}, truck is ${truck.tempZone}`,
+                                    {
+                                        truckId: truck.id,
+                                        truckCode: truck.code,
+                                        requiredTempZone: dto.tempZone,
+                                        truckTempZone: truck.tempZone,
+                                        requestedPallets,
+                                    },
+                                );
+                            }
+
+                            if (truck.availablePallets < requestedPallets) {
+                                throw new BookingDomainError(
+                                    HttpStatus.CONFLICT,
+                                    'INSUFFICIENT_CAPACITY',
+                                    `Insufficient capacity on ${truck.code}: requested ${requestedPallets}, available ${truck.availablePallets}`,
+                                    {
+                                        truckId: truck.id,
+                                        truckCode: truck.code,
+                                        requestedPallets,
+                                        availablePallets: truck.availablePallets,
+                                    },
+                                );
+                            }
+                        }
+
+                        // All legs passed — deduct capacity across all locked trucks atomically
+                        const trucksToUpdate: Truck[] = [];
+                        for (const truckId of sortedTruckIds) {
+                            const truck = trucksById.get(truckId)!;
+                            truck.availablePallets -= palletsByTruckId.get(truckId)!;
+                            trucksToUpdate.push(truck);
+                        }
+                        await this.bookingsRepository.saveTrucks(manager, trucksToUpdate);
+
+                        const shipment = await this.bookingsRepository.createShipment(manager, {
+                            referenceCode,
+                            cargoType: dto.cargoType,
+                            tempZone: dto.tempZone,
+                            totalPallets,
+                            spoilageWindowMinutes: dto.spoilageWindowMinutes ?? 60,
+                        });
+
+                        const normalizedLegs = sortedTruckIds.map((truckId) => ({
+                            truckId,
+                            pallets: palletsByTruckId.get(truckId)!,
+                        }));
+                        const allocations = await this.bookingsRepository.createAllocations(
+                            manager,
+                            shipment.id,
+                            normalizedLegs,
+                        );
+
+                        const responsePayload: BookingResponseBody = {
+                            status: true,
+                            code: HttpStatus.CREATED,
+                            message: isSplitShipment
+                                ? 'Split-shipment booking confirmed atomically'
+                                : 'Shipment booking confirmed',
+                            shipment: {
+                                id: shipment.id,
+                                referenceCode: shipment.referenceCode,
+                                cargoType: shipment.cargoType,
+                                tempZone: shipment.tempZone,
+                                totalPallets: shipment.totalPallets,
+                                spoilageWindowMinutes: shipment.spoilageWindowMinutes,
+                                status: shipment.status,
+                                allocations: allocations.map((alloc) => {
+                                    const truck = trucksById.get(alloc.truckId)!;
+                                    return {
+                                        id: alloc.id,
+                                        truckId: alloc.truckId,
+                                        truckCode: truck.code,
+                                        pallets: alloc.pallets,
+                                        remainingAvailablePallets: truck.availablePallets,
+                                    };
+                                }),
+                            },
+                        };
+
+                        await this.auditService.logInTransaction(manager, {
+                            eventType: 'BOOKING_CONFIRMED',
+                            actor,
+                            entityType: 'SHIPMENT',
+                            entityId: shipment.id,
+                            version: 1,
+                            details: {
+                                referenceCode: shipment.referenceCode,
+                                cargoType: shipment.cargoType,
+                                tempZone: shipment.tempZone,
+                                totalPallets: shipment.totalPallets,
+                                splitShipment: isSplitShipment,
+                                legs: responsePayload.shipment!.allocations,
+                                idempotencyKey,
+                            },
+                        });
+
+                        await markCompletedInTx(manager, HttpStatus.CREATED, responsePayload);
+
+                        return responsePayload;
+                    });
+
+                    return {
+                        statusCode: HttpStatus.CREATED,
+                        body: responseBody,
+                        completedInTx: true,
+                    };
+                } catch (error) {
+                    if (error instanceof BookingDomainError) {
+                        const eventType = isSplitShipment
+                            ? 'SPLIT_ROLLBACK'
+                            : 'BOOKING_REJECTED';
+
+                        await this.auditService.logIndependent({
+                            eventType,
+                            actor,
+                            entityType: 'SHIPMENT',
+                            entityId: referenceCode,
+                            details: {
+                                reasonCode: error.reasonCode,
+                                reason: error.message,
+                                rolledBack: true,
+                                splitShipment: isSplitShipment,
+                                requestedLegs: dto.legs,
+                                idempotencyKey,
+                                ...error.details,
+                            },
+                        });
+
+                        const failureBody: BookingResponseBody = {
+                            status: false,
+                            code: error.statusCode,
+                            message: error.message,
+                            rolledBack: true,
+                            reasonCode: error.reasonCode,
+                            details: error.details,
+                        };
+
+                        return {
+                            statusCode: error.statusCode,
+                            body: failureBody,
+                            completedInTx: false,
+                        };
+                    }
+
+                    throw error;
+                }
+            },
+        });
+    }
+}

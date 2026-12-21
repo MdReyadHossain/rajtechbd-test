@@ -40,13 +40,13 @@
 
 ## Milestone 3: Concurrency-Safe Bookings, Idempotency & Audit Trail
 
-* \[ \] Implement append-only `src/modules/audit/` (`DTOs/`, `audit.controller.ts`, `audit.service.ts`, `audit.repository.ts`, `audit.module.ts`) with an independent query runner so rolled-back conflict/failure attempts are permanently recorded in `audit_logs`.
-* \[ \] Implement `src/modules/bookings/idempotency/` (`idempotency.service.ts`, `idempotency.repository.ts`, `idempotency.module.ts`) backed by `idempotency_keys` handling `IN_PROGRESS` (in-flight duplicates) and `COMPLETED` (cached response replay with `X-Idempotent-Replay: true`).
-* \[ \] Implement `src/modules/fleet/` (`DTOs/`, `fleet.controller.ts`, `fleet.service.ts`, `fleet.repository.ts`, `fleet.module.ts`) exposing `GET /api/trucks` and `GET /api/hubs` with live fleet capacities and statuses.
-* \[ \] Implement `src/modules/bookings/` (`DTOs/`, `bookings.controller.ts`, `bookings.service.ts`, `bookings.repository.ts`, `bookings.module.ts`) exposing `POST /api/bookings` for single-truck and multi-truck split-shipment allocations inside an ACID transaction.
-* \[ \] Enforce deterministic lock ordering (sort unique `truckId`s ascending) with `SELECT ... FOR UPDATE` (`pessimistic_write`) to guarantee zero overselling and zero deadlocks.
-* \[ \] Enforce all-or-nothing atomic rollback if any leg of a split-shipment fails capacity, status, or temperature-zone validation.
-* \[ \] **Verification:** Run automated concurrency tests proving: (a) 50+ concurrent bookings never oversell, (b) failing split-bookings roll back 100% cleanly with zero deadlocks, and (c) 20 simultaneous duplicate requests with the same `Idempotency-Key` execute strictly once.
+- [x] Implement append-only `src/modules/audit/` (`DTOs/`, `audit.controller.ts`, `audit.service.ts`, `audit.repository.ts`, `audit.module.ts`) with an independent query runner so rolled-back conflict/failure attempts are permanently recorded in `audit_logs`.
+- [x] Implement `src/modules/bookings/idempotency/` (`idempotency.service.ts`, `idempotency.repository.ts`, `idempotency.module.ts`) backed by `idempotency_keys` handling `IN_PROGRESS` (in-flight duplicates) and `COMPLETED` (cached response replay with `X-Idempotent-Replay: true`).
+- [x] Implement `src/modules/fleet/` (`DTOs/`, `fleet.controller.ts`, `fleet.service.ts`, `fleet.repository.ts`, `fleet.module.ts`) exposing `GET /api/trucks` and `GET /api/hubs` with live fleet capacities and statuses.
+- [x] Implement `src/modules/bookings/` (`DTOs/`, `bookings.controller.ts`, `bookings.service.ts`, `bookings.repository.ts`, `bookings.module.ts`) exposing `POST /api/bookings` for single-truck and multi-truck split-shipment allocations inside an ACID transaction.
+- [x] Enforce deterministic lock ordering (sort unique `truckId`s ascending) with `SELECT ... FOR UPDATE` (`pessimistic_write`) to guarantee zero overselling and zero deadlocks.
+- [x] Enforce all-or-nothing atomic rollback if any leg of a split-shipment fails capacity, status, or temperature-zone validation.
+- [x] **Verification:** Run automated concurrency tests proving: (a) 50+ concurrent bookings never oversell, (b) failing split-bookings roll back 100% cleanly with zero deadlocks, and (c) 20 simultaneous duplicate requests with the same `Idempotency-Key` execute strictly once.
 
 ---
 

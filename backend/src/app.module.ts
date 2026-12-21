@@ -3,6 +3,9 @@ import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { buildDataSourceOptions } from './db/data-source';
 import { DbModule } from './db/db.module';
+import { AuditModule } from './modules/audit/audit.module';
+import { BookingsModule } from './modules/bookings/bookings.module';
+import { FleetModule } from './modules/fleet/fleet.module';
 import { HealthModule } from './modules/health/health.module';
 import { SimulatorModule } from './modules/simulator/simulator.module';
 
@@ -17,6 +20,9 @@ import { SimulatorModule } from './modules/simulator/simulator.module';
         }),
         DbModule,
         HealthModule,
+        AuditModule,
+        FleetModule,
+        BookingsModule,
         SimulatorModule,
     ],
 })
