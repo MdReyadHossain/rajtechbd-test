@@ -111,6 +111,53 @@ backend/src/
 
 ---
 
+## 2.5. React Frontend Architecture (`frontend/src/`)
+
+* **UI & Styling Mandate:** Use `convertupleads-theme` (`ThemeProvider`, `CssBaseline`, `DrawerWithHeader`, `Table`, `Button`, `Chip`, `Tooltip`) and Material UI (`@mui/material`, `@mui/icons-material`) exclusively — pure white minimalist light theme, zero custom themes, zero gradients, and component-scoped `*.module.scss` files for layout adjustments.
+* **State & API Data Flow (`Component -> Slice -> Saga -> Service -> Axios`):**
+  * Components never call Axios directly; they call `useDispatch()` to trigger Redux slice actions and `useSelector()` to read server state.
+  * Every domain feature under `frontend/src/state/features/<feature>/` contains 4 files: `<feature>.interface.ts`, `<feature>.slice.ts`, `<feature>.selector.ts`, and `<feature>.saga.ts`.
+  * Every API inside a slice defines 4 actions: `<actionName>`, `<actionName>Success`, `<actionName>Failed`, and `reset<ActionName>` (e.g., `getTruckList`, `getTruckListSuccess`, `getTruckListFailed`, `resetGetTruckList`).
+
+```text
+frontend/src/
+├── components/                             # Material UI / convertupleads-theme components + *.module.scss
+│   ├── OpsHeader.tsx (+ .module.scss)
+│   ├── ChaosSimulatorBar.tsx (+ .module.scss)
+│   ├── FleetCapacityGrid.tsx (+ .module.scss)
+│   ├── EmergencyTriagePanel.tsx (+ .module.scss)
+│   ├── ManualBookingDrawer.tsx (+ .module.scss)
+│   ├── AuditTrailPanel.tsx (+ .module.scss)
+│   └── ToastContainer.tsx (+ .module.scss)
+├── hooks/
+│   └── useSseStream.ts                     # Live EventSource('/api/events/stream') subscription
+├── services/
+│   ├── api/
+│   │   └── httpRequest.ts                  # Zero-auth Axios instance (/api) + postWithMeta
+│   ├── fleet.service.ts
+│   ├── bookings.service.ts
+│   ├── incidents.service.ts
+│   ├── audit.service.ts
+│   └── simulator.service.ts
+├── state/
+│   ├── features/
+│   │   ├── fleet/                          # interface, slice, selector, saga
+│   │   ├── bookings/                       # interface, slice, selector, saga
+│   │   ├── incidents/                      # interface, slice, selector, saga
+│   │   ├── audit/                          # interface, slice, selector, saga
+│   │   ├── simulator/                      # interface, slice, selector, saga
+│   │   └── snackbar/                       # interface, slice, selector
+│   ├── rootReducer.ts
+│   ├── rootSaga.ts
+│   └── store.ts
+├── types/
+│   └── coldchain.types.ts
+├── App.tsx (+ App.module.scss)
+└── main.tsx                                # <ThemeProvider><CssBaseline /><Provider store={store}><App /></Provider></ThemeProvider>
+```
+
+---
+
 ## 3. Concurrency & Safety Implementation Details
 
 ### 3.1 Deadlock-Free Split-Booking (TypeORM)

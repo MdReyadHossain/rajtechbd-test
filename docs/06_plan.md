@@ -64,15 +64,16 @@
 
 ## Milestone 5: React Operations Console & 4 Chaos Simulators
 
+- [x] Build the Operations Console using `convertupleads-theme` + Material UI (pure white minimalist light theme, zero gradients, component-level `*.module.scss`, Material UI `Tooltip`s) and Redux Toolkit + Redux-Saga 4-file feature modules (`interface`, `slice`, `selector`, `saga` with `base`/`Success`/`Failed`/`reset` actions per API) backed by zero-auth Axios services.
 - [x] Build the Operations Console header with live SSE connection indicator, fleet KPIs, and the **Reset Seed Data** button.
-- [x] Build the **Live Fleet & Pallet Capacity Grid** showing truck codes, routes, temperature zones, live pallet bars (`booked / total`), and status badges, plus a manual single/split-booking drawer.
+- [x] Build the **Live Fleet & Pallet Capacity Grid** showing truck codes, routes, temperature zones, live pallet bars (`booked / total`), and status badges, plus a manual single/split-booking drawer (`DrawerWithHeader`).
 - [x] Build the **Emergency Triage & Local AI Rescue Planner** panel showing open incidents, spoilage countdowns, ranked rescue plans, deterministic proof badges, AI rationale, and Approve buttons.
-- [x] Build **Simulator 1 (Flash-Surge & Split-Booking):** Fires 50 concurrent booking requests and displays `Confirmed | Atomic Rollbacks | Oversold: 0`.
-- [x] Build **Simulator 2 (ERP & IoT Retry Storm):** Fires 20 simultaneous identical requests with the same `Idempotency-Key` and displays `Executed Once: 1 | Idempotent Replays: 19 | Double-Booked: 0`.
-- [x] Build **Simulator 3 (Mid-Route Cooling Failure):** Triggers a cooling failure on a selected active truck and immediately populates ranked local AI rescue plans.
-- [x] Build **Simulator 4 (Simultaneous Dispatcher Override Race):** Fires two competing rescue approvals at the exact same millisecond and displays `Winner: 200 OK | Loser: 409 Conflict`.
-- [x] Build the filterable, real-time **Immutable Audit Trail** table at the bottom of the console.
-- [x] **Verification:** Test all 4 simulators in the browser and confirm real-time SSE updates, zero console errors, and accurate metrics.
+- [x] Build **Simulator 1 (Flash-Surge & Split-Booking):** Fires 50 concurrent booking requests via `simulator/runFlashSurge` saga and displays `Confirmed | Atomic Rollbacks | Oversold: 0`.
+- [x] Build **Simulator 2 (ERP & IoT Retry Storm):** Fires 20 simultaneous identical requests with the same `Idempotency-Key` via `simulator/runRetryStorm` saga and displays `Executed Once: 1 | Idempotent Replays: 19 | Double-Booked: 0`.
+- [x] Build **Simulator 3 (Mid-Route Cooling Failure):** Triggers a cooling failure on a selected active truck via `incidents/triggerCoolingFailure` saga and immediately populates ranked local AI rescue plans.
+- [x] Build **Simulator 4 (Simultaneous Dispatcher Override Race):** Fires two competing rescue approvals at the exact same millisecond via `simulator/runOverrideRace` saga and displays `Winner: 200 OK | Loser: 409 Conflict`.
+- [x] Build the filterable, real-time **Immutable Audit Trail** (`Table variant="bordered"`) at the bottom of the console.
+- [x] **Verification:** Test all 4 simulators and manual booking drawer in the browser and confirm real-time SSE updates, zero console errors, white minimalist theme, tooltips, and accurate metrics.
 
 ---
 
@@ -81,5 +82,3 @@
 * \[ \] Run a full clean-room test: `docker compose down -v && docker compose up --build` and verify every simulator works end-to-end immediately after boot.
 * \[ \] Write `README.md` with the **single Docker build & run command at the very top**, the list of AI coding agent(s) used, architecture summary, and simulator walkthrough.
 * \[ \] Commit the original, unmodified AI coding agent log as `git-log.md` in the repository root.
-* \[ \] Push everything to a **public GitHub repository** (verify no `.env` secrets or ZIP archives are included).
-* \[ \] Email **only the public GitHub repository link** to `assistant.hr@rajtechbd.com` before the December 25 deadline.

@@ -1,18 +1,39 @@
 import React, { useEffect, useState } from 'react';
-import { createBooking } from '../services/api/coldchain.api';
+import { useDispatch, useSelector } from 'react-redux';
+import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import {
-    ApiCallResult,
-    BookingResponseBody,
-    TempZone,
-    Truck,
-} from '../types/coldchain.types';
+    Alert,
+    Box,
+    Button,
+    Checkbox,
+    Chip,
+    DrawerWithHeader,
+    FormControlLabel,
+    Grid,
+    MenuItem,
+    Paper,
+    Stack,
+    TextField,
+    Tooltip,
+    Typography,
+} from 'convertupleads-theme';
+import {
+    selectCreateBookingLoading,
+    selectCreateBookingResult,
+    selectLastBookingIdempotencyKey,
+} from '../state/features/bookings/bookings.selector';
+import {
+    createBooking,
+    resetCreateBooking,
+} from '../state/features/bookings/bookings.slice';
+import { TempZone, Truck } from '../types/coldchain.types';
+import styles from './ManualBookingDrawer.module.scss';
 
 interface ManualBookingDrawerProps {
     open: boolean;
     trucks: Truck[];
     initialTruckId?: string | null;
     onClose: () => void;
-    onCompleted: (result: ApiCallResult<BookingResponseBody>) => void;
 }
 
 function makeKey(): string {
@@ -24,14 +45,17 @@ export const ManualBookingDrawer: React.FC<ManualBookingDrawerProps> = ({
     trucks,
     initialTruckId,
     onClose,
-    onCompleted,
 }) => {
+    const dispatch = useDispatch();
+    const submitting = useSelector(selectCreateBookingLoading);
+    const lastResult = useSelector(selectCreateBookingResult);
+    const lastKey = useSelector(selectLastBookingIdempotencyKey);
+
     const [cargoType, setCargoType] = useState('Biologics Cold Batch');
     const [tempZone, setTempZone] = useState<TempZone>('FROZEN_MINUS_20');
     const [spoilageWindowMinutes, setSpoilageWindowMinutes] = useState(45);
     const [actor, setActor] = useState('OPS-DISPATCHER-UI');
     const [idempotencyKey, setIdempotencyKey] = useState(makeKey);
-    const [lastKey, setLastKey] = useState<string | null>(null);
 
     const [leg1TruckId, setLeg1TruckId] = useState('');
     const [leg1Pallets, setLeg1Pallets] = useState(2);
@@ -39,10 +63,6 @@ export const ManualBookingDrawer: React.FC<ManualBookingDrawerProps> = ({
     const [enableSplit, setEnableSplit] = useState(false);
     const [leg2TruckId, setLeg2TruckId] = useState('');
     const [leg2Pallets, setLeg2Pallets] = useState(2);
-
-    const [submitting, setSubmitting] = useState(false);
-    const [lastResult, setLastResult] =
-        useState<ApiCallResult<BookingResponseBody> | null>(null);
 
     useEffect(() => {
         if (!open || trucks.length === 0) return;
@@ -58,234 +78,279 @@ export const ManualBookingDrawer: React.FC<ManualBookingDrawerProps> = ({
             const secondTruck = trucks.find(
                 (t) => t.id !== targetTruck.id && t.tempZone === targetTruck.tempZone,
             );
-            setLeg2TruckId(secondTruck?.id ?? trucks.find((t) => t.id !== targetTruck.id)?.id ?? '');
+            setLeg2TruckId(
+                secondTruck?.id ?? trucks.find((t) => t.id !== targetTruck.id)?.id ?? '',
+            );
         }
         setIdempotencyKey(makeKey());
-        setLastResult(null);
-    }, [open, initialTruckId, trucks]);
+        dispatch(resetCreateBooking());
+    }, [open, initialTruckId, trucks, dispatch]);
 
-    if (!open) return null;
-
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         if (!leg1TruckId) return;
 
-        setSubmitting(true);
-        try {
-            const legs = [{ truckId: leg1TruckId, pallets: Number(leg1Pallets) }];
-            if (enableSplit && leg2TruckId) {
-                legs.push({ truckId: leg2TruckId, pallets: Number(leg2Pallets) });
-            }
-
-            const result = await createBooking(idempotencyKey, {
-                cargoType,
-                tempZone,
-                spoilageWindowMinutes: Number(spoilageWindowMinutes),
-                actor,
-                legs,
-            });
-
-            setLastKey(idempotencyKey);
-            setLastResult(result);
-            onCompleted(result);
-        } finally {
-            setSubmitting(false);
+        const legs = [{ truckId: leg1TruckId, pallets: Number(leg1Pallets) }];
+        if (enableSplit && leg2TruckId) {
+            legs.push({ truckId: leg2TruckId, pallets: Number(leg2Pallets) });
         }
+
+        dispatch(
+            createBooking({
+                idempotencyKey: idempotencyKey.trim(),
+                payload: {
+                    cargoType: cargoType.trim(),
+                    tempZone,
+                    spoilageWindowMinutes: Number(spoilageWindowMinutes),
+                    actor: actor.trim(),
+                    legs,
+                },
+            }),
+        );
     };
 
     return (
-        <div className="drawer-backdrop" onClick={onClose}>
-            <aside
-                className="drawer-panel"
-                onClick={(e) => e.stopPropagation()}
+        <DrawerWithHeader
+            open={open}
+            anchor="right"
+            width={480}
+            header="Manual Single / Split-Shipment Booking"
+            subheader="Test atomic allocation, temperature guardrails, or Idempotency-Key replay"
+            icon={<LocalShippingOutlinedIcon color="primary" />}
+            onClose={() => onClose()}
+        >
+            <Box
+                component="form"
+                onSubmit={handleSubmit}
+                className={styles.drawerBody}
                 data-testid="manual-booking-drawer"
             >
-                <div className="drawer-header">
-                    <div>
-                        <h3>Manual Single / Split-Shipment Booking</h3>
-                        <p className="panel-desc">
-                            Test atomic 1-truck or 2-truck split allocation, temp-zone guardrails, or key replay
-                        </p>
-                    </div>
-                    <button type="button" className="btn-close" onClick={onClose}>
-                        ✕
-                    </button>
-                </div>
+                <TextField
+                    size="small"
+                    fullWidth
+                    label="Cargo Type"
+                    value={cargoType}
+                    onChange={(e) => setCargoType(e.target.value)}
+                    required
+                />
 
-                <form className="drawer-form" onSubmit={handleSubmit}>
-                    <label className="form-field">
-                        <span>Cargo Type</span>
-                        <input
-                            type="text"
-                            value={cargoType}
-                            onChange={(e) => setCargoType(e.target.value)}
-                            required
+                <Grid container spacing={1.5}>
+                    <Grid item xs={7}>
+                        <TextField
+                            select
+                            size="small"
+                            fullWidth
+                            label="Required Temp Zone"
+                            value={tempZone}
+                            onChange={(e) => setTempZone(e.target.value as TempZone)}
+                        >
+                            <MenuItem value="FROZEN_MINUS_20">-20°C Frozen</MenuItem>
+                            <MenuItem value="CHILLED_2_TO_8">2–8°C Chilled</MenuItem>
+                        </TextField>
+                    </Grid>
+                    <Grid item xs={5}>
+                        <TextField
+                            type="number"
+                            size="small"
+                            fullWidth
+                            label="Spoilage (min)"
+                            inputProps={{ min: 10, max: 1440 }}
+                            value={spoilageWindowMinutes}
+                            onChange={(e) => setSpoilageWindowMinutes(Number(e.target.value))}
                         />
-                    </label>
+                    </Grid>
+                </Grid>
 
-                    <div className="form-row">
-                        <label className="form-field">
-                            <span>Required Temp Zone</span>
-                            <select
-                                value={tempZone}
-                                onChange={(e) => setTempZone(e.target.value as TempZone)}
+                <Box>
+                    <Box className={styles.keyHeaderRow}>
+                        <Tooltip
+                            arrow
+                            title="Sent as the Idempotency-Key HTTP header. Reusing a completed key replays the cached response without double-booking pallets"
+                        >
+                            <Typography
+                                variant="caption"
+                                color="text.secondary"
+                                fontWeight={600}
+                                sx={{ cursor: 'help' }}
                             >
-                                <option value="FROZEN_MINUS_20">-20°C Frozen</option>
-                                <option value="CHILLED_2_TO_8">2–8°C Chilled</option>
-                            </select>
-                        </label>
-
-                        <label className="form-field">
-                            <span>Spoilage Window (min)</span>
-                            <input
-                                type="number"
-                                min={10}
-                                max={1440}
-                                value={spoilageWindowMinutes}
-                                onChange={(e) => setSpoilageWindowMinutes(Number(e.target.value))}
-                            />
-                        </label>
-                    </div>
-
-                    <div className="form-field">
-                        <div className="field-label-row">
-                            <span>Idempotency-Key</span>
-                            <div className="inline-actions">
-                                <button
-                                    type="button"
-                                    className="btn-link"
-                                    onClick={() => setIdempotencyKey(makeKey())}
+                                Idempotency-Key Header
+                            </Typography>
+                        </Tooltip>
+                        <Stack direction="row" spacing={1}>
+                            <Button
+                                size="small"
+                                variant="text"
+                                onClick={() => setIdempotencyKey(makeKey())}
+                                sx={{ minWidth: 'auto', p: 0 }}
+                            >
+                                New key
+                            </Button>
+                            {lastKey && (
+                                <Tooltip
+                                    arrow
+                                    title="Reuse the previous key to observe an X-Idempotent-Replay: true response"
                                 >
-                                    New key
-                                </button>
-                                {lastKey && (
-                                    <button
-                                        type="button"
-                                        className="btn-link"
+                                    <Button
+                                        size="small"
+                                        variant="text"
                                         onClick={() => setIdempotencyKey(lastKey)}
+                                        sx={{ minWidth: 'auto', p: 0 }}
                                     >
                                         Reuse last key
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                        <input
-                            type="text"
-                            value={idempotencyKey}
-                            onChange={(e) => setIdempotencyKey(e.target.value)}
-                            required
-                        />
-                    </div>
+                                    </Button>
+                                </Tooltip>
+                            )}
+                        </Stack>
+                    </Box>
+                    <TextField
+                        size="small"
+                        fullWidth
+                        value={idempotencyKey}
+                        onChange={(e) => setIdempotencyKey(e.target.value)}
+                        required
+                    />
+                </Box>
 
-                    <label className="form-field">
-                        <span>Actor / ERP System</span>
-                        <input
-                            type="text"
-                            value={actor}
-                            onChange={(e) => setActor(e.target.value)}
-                            required
-                        />
-                    </label>
+                <TextField
+                    size="small"
+                    fullWidth
+                    label="Actor / ERP System"
+                    value={actor}
+                    onChange={(e) => setActor(e.target.value)}
+                    required
+                />
 
-                    <div className="leg-box">
-                        <div className="leg-title">Leg 1 (Primary Truck)</div>
-                        <div className="form-row">
-                            <label className="form-field">
-                                <span>Truck</span>
-                                <select
-                                    value={leg1TruckId}
-                                    onChange={(e) => setLeg1TruckId(e.target.value)}
+                <Paper variant="outlined" className={styles.legCard}>
+                    <Typography
+                        variant="caption"
+                        fontWeight={700}
+                        color="primary.main"
+                        sx={{ display: 'block', mb: 1.25 }}
+                    >
+                        LEG 1 (PRIMARY TRUCK)
+                    </Typography>
+                    <Grid container spacing={1.5}>
+                        <Grid item xs={8}>
+                            <TextField
+                                select
+                                size="small"
+                                fullWidth
+                                label="Truck"
+                                value={leg1TruckId}
+                                onChange={(e) => setLeg1TruckId(e.target.value)}
+                            >
+                                {trucks.map((t) => (
+                                    <MenuItem key={t.id} value={t.id}>
+                                        {t.code} ({t.tempZone === 'FROZEN_MINUS_20' ? '-20°C' : '2–8°C'} ·{' '}
+                                        {t.availablePallets}/{t.totalCapacity} free)
+                                    </MenuItem>
+                                ))}
+                            </TextField>
+                        </Grid>
+                        <Grid item xs={4}>
+                            <TextField
+                                type="number"
+                                size="small"
+                                fullWidth
+                                label="Pallets"
+                                inputProps={{ min: 1, max: 30 }}
+                                value={leg1Pallets}
+                                onChange={(e) => setLeg1Pallets(Number(e.target.value))}
+                            />
+                        </Grid>
+                    </Grid>
+                </Paper>
+
+                <Tooltip
+                    arrow
+                    title="Enable a second truck leg to test all-or-nothing split-shipment atomicity. If Leg 2 fails capacity or temp check, Leg 1 rolls back cleanly"
+                >
+                    <FormControlLabel
+                        control={
+                            <Checkbox
+                                checked={enableSplit}
+                                onChange={(e) => setEnableSplit(e.target.checked)}
+                            />
+                        }
+                        label="Add Leg 2 (Atomic Multi-Truck Split-Shipment)"
+                    />
+                </Tooltip>
+
+                {enableSplit && (
+                    <Paper variant="outlined" className={styles.legCard}>
+                        <Typography
+                            variant="caption"
+                            fontWeight={700}
+                            color="primary.main"
+                            sx={{ display: 'block', mb: 1.25 }}
+                        >
+                            LEG 2 (SPLIT TRUCK)
+                        </Typography>
+                        <Grid container spacing={1.5}>
+                            <Grid item xs={8}>
+                                <TextField
+                                    select
+                                    size="small"
+                                    fullWidth
+                                    label="Truck"
+                                    value={leg2TruckId}
+                                    onChange={(e) => setLeg2TruckId(e.target.value)}
                                 >
                                     {trucks.map((t) => (
-                                        <option key={t.id} value={t.id}>
-                                            {t.code} ({t.tempZone === 'FROZEN_MINUS_20' ? '-20°C' : '2-8°C'} ·{' '}
-                                            {t.availablePallets}/{t.totalCapacity} free · {t.status})
-                                        </option>
+                                        <MenuItem key={t.id} value={t.id}>
+                                            {t.code} ({t.tempZone === 'FROZEN_MINUS_20' ? '-20°C' : '2–8°C'} ·{' '}
+                                            {t.availablePallets}/{t.totalCapacity} free)
+                                        </MenuItem>
                                     ))}
-                                </select>
-                            </label>
-                            <label className="form-field form-field-sm">
-                                <span>Pallets</span>
-                                <input
+                                </TextField>
+                            </Grid>
+                            <Grid item xs={4}>
+                                <TextField
                                     type="number"
-                                    min={1}
-                                    max={30}
-                                    value={leg1Pallets}
-                                    onChange={(e) => setLeg1Pallets(Number(e.target.value))}
+                                    size="small"
+                                    fullWidth
+                                    label="Pallets"
+                                    inputProps={{ min: 1, max: 30 }}
+                                    value={leg2Pallets}
+                                    onChange={(e) => setLeg2Pallets(Number(e.target.value))}
                                 />
-                            </label>
-                        </div>
-                    </div>
+                            </Grid>
+                        </Grid>
+                    </Paper>
+                )}
 
-                    <label className="checkbox-row">
-                        <input
-                            type="checkbox"
-                            checked={enableSplit}
-                            onChange={(e) => setEnableSplit(e.target.checked)}
-                        />
-                        <span>Add Leg 2 (Atomic Multi-Truck Split-Shipment)</span>
-                    </label>
-
-                    {enableSplit && (
-                        <div className="leg-box">
-                            <div className="leg-title">Leg 2 (Split Truck)</div>
-                            <div className="form-row">
-                                <label className="form-field">
-                                    <span>Truck</span>
-                                    <select
-                                        value={leg2TruckId}
-                                        onChange={(e) => setLeg2TruckId(e.target.value)}
-                                    >
-                                        {trucks.map((t) => (
-                                            <option key={t.id} value={t.id}>
-                                                {t.code} ({t.tempZone === 'FROZEN_MINUS_20' ? '-20°C' : '2-8°C'} ·{' '}
-                                                {t.availablePallets}/{t.totalCapacity} free · {t.status})
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
-                                <label className="form-field form-field-sm">
-                                    <span>Pallets</span>
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        max={30}
-                                        value={leg2Pallets}
-                                        onChange={(e) => setLeg2Pallets(Number(e.target.value))}
-                                    />
-                                </label>
-                            </div>
-                        </div>
-                    )}
-
-                    <button
-                        type="submit"
-                        className="btn btn-primary btn-full"
-                        disabled={submitting}
-                    >
-                        {submitting ? 'Submitting Transaction...' : 'Confirm Atomic Booking'}
-                    </button>
-                </form>
+                <Tooltip
+                    arrow
+                    title="Locks target truck rows in ascending UUID order (SELECT ... FOR UPDATE) and commits or rolls back atomically"
+                >
+                    <span>
+                        <Button
+                            type="submit"
+                            fullWidth
+                            variant="contained"
+                            color="primary"
+                            disabled={submitting}
+                        >
+                            {submitting ? 'Submitting Transaction...' : 'Confirm Atomic Booking'}
+                        </Button>
+                    </span>
+                </Tooltip>
 
                 {lastResult && (
-                    <div
-                        className={`drawer-result ${
-                            lastResult.status === 201 ? 'result-ok' : 'result-err'
-                        }`}
-                    >
-                        <div className="result-header">
+                    <Alert severity={lastResult.status === 201 ? 'success' : 'error'}>
+                        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
                             <strong>HTTP {lastResult.status}</strong>
                             {lastResult.isIdempotentReplay && (
-                                <span className="badge-replay">IDEMPOTENT REPLAY</span>
+                                <Chip label="IDEMPOTENT REPLAY" size="xSmall" color="info" />
                             )}
                             {lastResult.data.rolledBack && (
-                                <span className="badge-rollback">ATOMIC ROLLBACK</span>
+                                <Chip label="ATOMIC ROLLBACK" size="xSmall" color="error" />
                             )}
-                        </div>
-                        <p>{lastResult.data.message}</p>
-                    </div>
+                        </Stack>
+                        <Typography variant="body2">{lastResult.data.message}</Typography>
+                    </Alert>
                 )}
-            </aside>
-        </div>
+            </Box>
+        </DrawerWithHeader>
     );
 };

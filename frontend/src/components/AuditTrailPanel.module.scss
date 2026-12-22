@@ -1,0 +1,39 @@
+.panelPaper {
+    background-color: #ffffff;
+}
+
+.panelHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.filterRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.tableContainer {
+    max-height: 360px;
+    border-radius: 8px;
+}
+
+.conflictRow {
+    background-color: #fef2f2 !important;
+}
+
+.monoText {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+}
+
+.detailsCell {
+    max-width: 440px;
+    word-break: break-word;
+    color: #475569;
+}

@@ -1,0 +1,60 @@
+.headerPaper {
+    background-color: #ffffff;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.headerTop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.brandGroup {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.brandIconBox {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #dbeafe;
+}
+
+.actionsGroup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.kpiCard {
+    background-color: #ffffff;
+    padding: 14px 16px;
+    height: 100%;
+    transition: border-color 0.15s ease;
+
+    &:hover {
+        border-color: #cbd5e1;
+    }
+}
+
+.kpiCardAlert {
+    background-color: #fef2f2;
+    border-color: #fecaca !important;
+}
+
+.kpiValueRow {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-top: 4px;
+}

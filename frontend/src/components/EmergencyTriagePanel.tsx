@@ -1,5 +1,21 @@
 import React, { useEffect, useState } from 'react';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
+import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
+import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
+import {
+    Alert,
+    Box,
+    Button,
+    Chip,
+    MenuItem,
+    Paper,
+    Stack,
+    TextField,
+    Tooltip,
+    Typography,
+} from 'convertupleads-theme';
 import { CoolingIncident } from '../types/coldchain.types';
+import styles from './EmergencyTriagePanel.module.scss';
 
 interface EmergencyTriagePanelProps {
     incidents: CoolingIncident[];
@@ -33,37 +49,52 @@ export const EmergencyTriagePanel: React.FC<EmergencyTriagePanelProps> = ({
     }, []);
 
     return (
-        <section className="panel triage-panel" data-testid="emergency-triage-panel">
-            <div className="panel-header">
-                <div>
-                    <h2 className="panel-title">Emergency Triage &amp; Local AI Rescue Planner</h2>
-                    <p className="panel-desc">
-                        Deterministic hard guardrails + 100% local weighted AI ranking
-                    </p>
-                </div>
+        <Paper
+            variant="outlined"
+            sx={{ p: 2.5 }}
+            className={styles.panelPaper}
+            data-testid="emergency-triage-panel"
+        >
+            <Box className={styles.panelHeader}>
+                <Box>
+                    <Typography variant="subtitle1" fontWeight={700} color="text.primary">
+                        Emergency Triage &amp; Local AI Rescue
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                        Deterministic safety guardrails + local weighted scoring
+                    </Typography>
+                </Box>
 
-                <label className="dispatcher-picker">
-                    <span>Dispatcher:</span>
-                    <select
+                <Tooltip
+                    arrow
+                    title="Select which dispatcher identity is recorded in the immutable audit trail when approving a plan"
+                >
+                    <TextField
+                        select
+                        size="small"
+                        label="Dispatcher"
                         value={dispatcherName}
                         onChange={(e) => setDispatcherName(e.target.value)}
+                        sx={{ minWidth: 165 }}
                     >
-                        <option value="Dispatcher Alpha">Dispatcher Alpha</option>
-                        <option value="Dispatcher Beta">Dispatcher Beta</option>
-                        <option value="Ops Lead Gamma">Ops Lead Gamma</option>
-                    </select>
-                </label>
-            </div>
+                        <MenuItem value="Dispatcher Alpha">Dispatcher Alpha</MenuItem>
+                        <MenuItem value="Dispatcher Beta">Dispatcher Beta</MenuItem>
+                        <MenuItem value="Ops Lead Gamma">Ops Lead Gamma</MenuItem>
+                    </TextField>
+                </Tooltip>
+            </Box>
 
             {incidents.length === 0 ? (
-                <div className="empty-state">
-                    <p>No active cooling emergencies.</p>
-                    <p className="empty-hint">
-                        Use <strong>Scenario 3 (Mid-Route Cooling Failure)</strong> above to trigger an IoT alert and inspect ranked local AI rescue plans.
-                    </p>
-                </div>
+                <Box className={styles.emptyBox}>
+                    <Typography variant="body2" fontWeight={600} color="text.primary">
+                        No active cooling emergencies
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                        Trigger Scenario 3 above to simulate a mid-route cooling failure and review ranked local AI rescue plans.
+                    </Typography>
+                </Box>
             ) : (
-                <div className="incident-list">
+                <Stack spacing={2}>
                     {incidents.map((incident) => {
                         const isOpen = incident.status === 'OPEN';
                         const truckCode = incident.truck?.code ?? incident.truckId.slice(0, 8);
@@ -73,166 +104,238 @@ export const EmergencyTriagePanel: React.FC<EmergencyTriagePanelProps> = ({
                                   incident.remainingSpoilageMinutes,
                                   nowMs,
                               )
-                            : 'Rescue Dispatched';
+                            : 'Dispatched';
 
                         return (
-                            <article
+                            <Paper
                                 key={incident.id}
-                                className={`incident-card ${isOpen ? 'incident-open' : 'incident-dispatched'}`}
+                                variant="outlined"
+                                className={`${styles.incidentCard} ${isOpen ? styles.incidentOpen : ''}`}
                                 data-testid={`incident-card-${incident.id}`}
                             >
-                                <div className="incident-top">
-                                    <div>
-                                        <div className="incident-title-row">
-                                            <span className="incident-truck">{truckCode}</span>
-                                            <span
-                                                className={`incident-status ${
-                                                    isOpen ? 'status-open' : 'status-resolved'
-                                                }`}
+                                <Box className={styles.incidentTop}>
+                                    <Box>
+                                        <Box className={styles.incidentTitleRow}>
+                                            <Typography variant="subtitle2" fontWeight={700}>
+                                                {truckCode}
+                                            </Typography>
+                                            <Chip
+                                                size="xSmall"
+                                                variant="tonal"
+                                                color={isOpen ? 'error' : 'success'}
+                                                label={incident.status.replace(/_/g, ' ')}
+                                            />
+                                            <Tooltip
+                                                arrow
+                                                title="Optimistic concurrency version column — approval requires matching expectedVersion and increments it atomically"
                                             >
-                                                {incident.status.replace(/_/g, ' ')}
-                                            </span>
-                                            <span className="version-badge">v{incident.version}</span>
-                                        </div>
-                                        <div className="incident-meta">
-                                            Temp spike: <strong>{incident.reportedTempC.toFixed(1)}°C</strong> ·{' '}
-                                            Distressed: <strong>{incident.distressedPallets} pallets</strong>
-                                        </div>
-                                    </div>
-
-                                    <div className="spoilage-box">
-                                        <span className="spoilage-label">
-                                            {isOpen ? 'Spoilage Window' : 'Status'}
-                                        </span>
-                                        <span
-                                            className={`spoilage-timer ${isOpen ? 'timer-active' : 'timer-done'}`}
+                                                <Chip
+                                                    size="xSmall"
+                                                    variant="outlined"
+                                                    color="primary"
+                                                    label={`v${incident.version}`}
+                                                />
+                                            </Tooltip>
+                                        </Box>
+                                        <Typography
+                                            variant="caption"
+                                            color="text.secondary"
+                                            sx={{ display: 'block', mt: 0.5 }}
                                         >
-                                            {countdown}
-                                        </span>
-                                    </div>
-                                </div>
+                                            Reported Temp: <strong>{incident.reportedTempC.toFixed(1)}°C</strong> ·{' '}
+                                            Distressed Cargo: <strong>{incident.distressedPallets} pallets</strong>
+                                        </Typography>
+                                    </Box>
+
+                                    <Tooltip
+                                        arrow
+                                        title="Time remaining before cargo spoils; Stage 1 hard-rejects any rescue truck with ETA >= remaining spoilage window"
+                                    >
+                                        <Box className={styles.spoilageBox}>
+                                            <Typography variant="caption" color="text.secondary" display="block">
+                                                {isOpen ? 'Spoilage Window' : 'Status'}
+                                            </Typography>
+                                            <Stack
+                                                direction="row"
+                                                spacing={0.5}
+                                                alignItems="center"
+                                                justifyContent="flex-end"
+                                            >
+                                                <ScheduleOutlinedIcon
+                                                    sx={{ fontSize: 15 }}
+                                                    color={isOpen ? 'error' : 'success'}
+                                                />
+                                                <Typography
+                                                    variant="subtitle2"
+                                                    fontWeight={700}
+                                                    color={isOpen ? 'error.main' : 'success.main'}
+                                                >
+                                                    {countdown}
+                                                </Typography>
+                                            </Stack>
+                                        </Box>
+                                    </Tooltip>
+                                </Box>
 
                                 {!isOpen && incident.approvedBy && (
-                                    <div className="approved-banner">
-                                        ✓ Approved by <strong>{incident.approvedBy}</strong> (version v
+                                    <Alert severity="success" sx={{ mt: 1.5, py: 0.5 }}>
+                                        Approved by <strong>{incident.approvedBy}</strong> (version v
                                         {incident.version})
-                                    </div>
+                                    </Alert>
                                 )}
 
                                 {incident.rescuePlans.length === 0 ? (
-                                    <div className="no-plans-box">
-                                        No feasible safe rescue plan within spoilage window / compatible zone.
-                                    </div>
+                                    <Alert severity="warning" sx={{ mt: 1.5 }}>
+                                        No feasible safe rescue plan within spoilage window and compatible zone.
+                                    </Alert>
                                 ) : (
-                                    <div className="plans-list">
+                                    <Stack spacing={1.5} sx={{ mt: 1.5 }}>
                                         {incident.rescuePlans.map((plan) => {
                                             const checks = plan.deterministicChecksJson;
                                             const isApproved = plan.status === 'APPROVED';
                                             const isSuperseded = plan.status === 'SUPERSEDED';
 
                                             return (
-                                                <div
+                                                <Paper
                                                     key={plan.id}
-                                                    className={`plan-card ${
+                                                    variant="outlined"
+                                                    className={`${styles.planCard} ${
                                                         isApproved
-                                                            ? 'plan-approved'
+                                                            ? styles.planApproved
                                                             : isSuperseded
-                                                              ? 'plan-superseded'
+                                                              ? styles.planSuperseded
                                                               : ''
                                                     }`}
                                                     data-testid={`rescue-plan-rank-${plan.rank}`}
                                                 >
-                                                    <div className="plan-head">
-                                                        <div className="plan-rank-group">
-                                                            <span className="plan-rank">
+                                                    <Box className={styles.planHeader}>
+                                                        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                                                            <Typography variant="subtitle2" fontWeight={700}>
                                                                 Plan #{plan.rank}
-                                                            </span>
-                                                            <span className="plan-score">
-                                                                Score: {plan.aiScore}/100
-                                                            </span>
-                                                            <span className="plan-eta">
-                                                                ETA {plan.etaMinutes}m
-                                                            </span>
-                                                        </div>
-                                                        <span
-                                                            className={`plan-status plan-status-${plan.status.toLowerCase()}`}
-                                                        >
-                                                            {plan.status}
-                                                        </span>
-                                                    </div>
-
-                                                    <div className="safety-badges">
-                                                        <span
-                                                            className={`proof-badge ${
-                                                                checks.tempMatch ? 'proof-ok' : 'proof-fail'
-                                                            }`}
-                                                        >
-                                                            ✓ Temp Match
-                                                        </span>
-                                                        <span
-                                                            className={`proof-badge ${
-                                                                checks.capacityVerified
-                                                                    ? 'proof-ok'
-                                                                    : 'proof-fail'
-                                                            }`}
-                                                        >
-                                                            ✓ Capacity Verified
-                                                        </span>
-                                                        <span
-                                                            className={`proof-badge ${
-                                                                checks.withinSpoilageWindow
-                                                                    ? 'proof-ok'
-                                                                    : 'proof-fail'
-                                                            }`}
-                                                        >
-                                                            ✓ ETA &lt; Spoilage Window
-                                                        </span>
-                                                    </div>
-
-                                                    <div className="plan-allocs">
-                                                        {plan.allocationsJson.map((leg) => (
-                                                            <span
-                                                                key={`${plan.id}-${leg.truckId}`}
-                                                                className="plan-alloc-pill"
+                                                            </Typography>
+                                                            <Tooltip
+                                                                arrow
+                                                                title="100% local AI score: Spoilage Safety Margin (45%) + Single-Truck Bonus (25%) + Hub Alignment (20%) + Capacity Fit (10%)"
                                                             >
-                                                                → {leg.truckCode}: {leg.pallets} pallets (ETA{' '}
-                                                                {leg.etaMinutes}m)
-                                                            </span>
-                                                        ))}
-                                                    </div>
+                                                                <Chip
+                                                                    size="xSmall"
+                                                                    variant="tonal"
+                                                                    color="primary"
+                                                                    label={`Score: ${plan.aiScore}/100`}
+                                                                />
+                                                            </Tooltip>
+                                                            <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                                                                ETA {plan.etaMinutes}m
+                                                            </Typography>
+                                                        </Stack>
 
-                                                    <p className="plan-rationale">{plan.rationale}</p>
+                                                        <Chip
+                                                            size="xSmall"
+                                                            variant="tonal"
+                                                            color={
+                                                                isApproved
+                                                                    ? 'success'
+                                                                    : isSuperseded
+                                                                      ? 'default'
+                                                                      : 'info'
+                                                            }
+                                                            label={plan.status}
+                                                        />
+                                                    </Box>
+
+                                                    <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+                                                        <Tooltip
+                                                            arrow
+                                                            title="Verified: Rescue truck compartment matches distressed cargo temperature zone"
+                                                        >
+                                                            <Chip
+                                                                size="xSmall"
+                                                                variant="tonal"
+                                                                color={checks.tempMatch ? 'success' : 'error'}
+                                                                icon={<CheckCircleOutlineIcon />}
+                                                                label="Temp Match"
+                                                            />
+                                                        </Tooltip>
+                                                        <Tooltip
+                                                            arrow
+                                                            title="Verified: Rescue truck(s) hold sufficient free pallets (re-checked with FOR UPDATE at commit)"
+                                                        >
+                                                            <Chip
+                                                                size="xSmall"
+                                                                variant="tonal"
+                                                                color={checks.capacityVerified ? 'success' : 'error'}
+                                                                icon={<VerifiedUserOutlinedIcon />}
+                                                                label="Capacity Verified"
+                                                            />
+                                                        </Tooltip>
+                                                        <Tooltip
+                                                            arrow
+                                                            title="Verified: Haversine-estimated intercept ETA is strictly less than remaining spoilage window"
+                                                        >
+                                                            <Chip
+                                                                size="xSmall"
+                                                                variant="tonal"
+                                                                color={checks.withinSpoilageWindow ? 'success' : 'error'}
+                                                                icon={<CheckCircleOutlineIcon />}
+                                                                label="ETA < Spoilage Window"
+                                                            />
+                                                        </Tooltip>
+                                                    </Stack>
+
+                                                    <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+                                                        {plan.allocationsJson.map((leg) => (
+                                                            <Chip
+                                                                key={`${plan.id}-${leg.truckId}`}
+                                                                size="xSmall"
+                                                                variant="outlined"
+                                                                label={`→ ${leg.truckCode}: ${leg.pallets} pallets (ETA ${leg.etaMinutes}m)`}
+                                                            />
+                                                        ))}
+                                                    </Stack>
+
+                                                    <Box className={styles.rationaleBox}>
+                                                        <Typography variant="caption" color="text.primary">
+                                                            {plan.rationale}
+                                                        </Typography>
+                                                    </Box>
 
                                                     {isOpen && plan.status === 'PROPOSED' && (
-                                                        <div className="plan-actions">
-                                                            <button
-                                                                type="button"
-                                                                className="btn btn-approve"
-                                                                disabled={approvingPlanId !== null}
-                                                                onClick={() =>
-                                                                    onApprovePlan(
-                                                                        incident,
-                                                                        plan.id,
-                                                                        dispatcherName,
-                                                                    )
-                                                                }
-                                                            >
-                                                                {approvingPlanId === plan.id
-                                                                    ? 'Approving...'
-                                                                    : `Approve Plan #${plan.rank} (v${incident.version})`}
-                                                            </button>
-                                                        </div>
+                                                        <Tooltip
+                                                            arrow
+                                                            title={`Submits POST /api/incidents/${incident.id.slice(0, 8)}.../approve with expectedVersion=${incident.version} and Stage 3 row-locked capacity re-verification`}
+                                                        >
+                                                            <span>
+                                                                <Button
+                                                                    fullWidth
+                                                                    size="small"
+                                                                    variant="contained"
+                                                                    color="primary"
+                                                                    disabled={approvingPlanId !== null}
+                                                                    onClick={() =>
+                                                                        onApprovePlan(
+                                                                            incident,
+                                                                            plan.id,
+                                                                            dispatcherName,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    {approvingPlanId === plan.id
+                                                                        ? 'Approving...'
+                                                                        : `Approve Plan #${plan.rank} (v${incident.version})`}
+                                                                </Button>
+                                                            </span>
+                                                        </Tooltip>
                                                     )}
-                                                </div>
+                                                </Paper>
                                             );
                                         })}
-                                    </div>
+                                    </Stack>
                                 )}
-                            </article>
+                            </Paper>
                         );
                     })}
-                </div>
+                </Stack>
             )}
-        </section>
+        </Paper>
     );
 };

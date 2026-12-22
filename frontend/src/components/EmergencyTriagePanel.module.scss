@@ -1,0 +1,81 @@
+.panelPaper {
+    background-color: #ffffff;
+}
+
+.panelHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.emptyBox {
+    padding: 36px 16px;
+    text-align: center;
+    background-color: #fafafa;
+    border-radius: 8px;
+    border: 1px dashed #e2e8f0;
+}
+
+.incidentCard {
+    background-color: #ffffff;
+    padding: 16px;
+}
+
+.incidentOpen {
+    border-color: #fca5a5 !important;
+    background-color: #fffafa;
+}
+
+.incidentTop {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.incidentTitleRow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.spoilageBox {
+    text-align: right;
+    min-width: 110px;
+}
+
+.planCard {
+    background-color: #ffffff;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.planApproved {
+    border-color: #86efac !important;
+    background-color: #f0fdf4;
+}
+
+.planSuperseded {
+    opacity: 0.65;
+}
+
+.planHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.rationaleBox {
+    background-color: #f8fafc;
+    border-left: 3px solid #2563eb;
+    padding: 8px 12px;
+    border-radius: 4px;
+}

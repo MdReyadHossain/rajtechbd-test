@@ -50,17 +50,44 @@ rajtech-task/
 │   ├── .env.example                        # Local PostgreSQL environment template
 │   └── package.json                        # Backend dependencies, TypeORM scripts, and Jest config
 │
-├── frontend/                               # React + Vite + TypeScript Operations Console
+├── frontend/                               # React + Vite + TypeScript + Material UI / convertupleads-theme Console
 │   ├── public/                             # Static public assets
 │   ├── src/
-│   │   ├── services/api/                   # Axios API client (/api base URL)
-│   │   ├── App.tsx                         # Operations Console root application
-│   │   ├── main.tsx                        # React entry point
-│   │   └── index.css                       # Dark-mode Operations Console styles
+│   │   ├── components/                     # Minimalist white MUI / convertupleads-theme components + *.module.scss
+│   │   │   ├── OpsHeader.tsx (+ .module.scss)
+│   │   │   ├── ChaosSimulatorBar.tsx (+ .module.scss)
+│   │   │   ├── FleetCapacityGrid.tsx (+ .module.scss)
+│   │   │   ├── EmergencyTriagePanel.tsx (+ .module.scss)
+│   │   │   ├── ManualBookingDrawer.tsx (+ .module.scss)
+│   │   │   ├── AuditTrailPanel.tsx (+ .module.scss)
+│   │   │   └── ToastContainer.tsx (+ .module.scss)
+│   │   ├── hooks/
+│   │   │   └── useSseStream.ts             # Live EventSource('/api/events/stream') auto-sync hook
+│   │   ├── services/                       # Zero-auth Axios domain services
+│   │   │   ├── api/httpRequest.ts          # Axios instance (/api) + postWithMeta
+│   │   │   ├── fleet.service.ts
+│   │   │   ├── bookings.service.ts
+│   │   │   ├── incidents.service.ts
+│   │   │   ├── audit.service.ts
+│   │   │   └── simulator.service.ts
+│   │   ├── state/                          # Redux Toolkit + Redux-Saga store
+│   │   │   ├── features/                   # 4-file modules (interface, slice, selector, saga)
+│   │   │   │   ├── fleet/
+│   │   │   │   ├── bookings/
+│   │   │   │   ├── incidents/
+│   │   │   │   ├── audit/
+│   │   │   │   ├── simulator/
+│   │   │   │   └── snackbar/
+│   │   │   ├── rootReducer.ts
+│   │   │   ├── rootSaga.ts
+│   │   │   └── store.ts
+│   │   ├── types/coldchain.types.ts        # Shared TypeScript API & UI models
+│   │   ├── App.tsx (+ App.module.scss)     # Operations Console root application
+│   │   └── main.tsx                        # ThemeProvider (convertupleads-theme) + Redux Provider mount
 │   ├── Dockerfile                          # Multi-stage Vite build served via Nginx
 │   ├── nginx.conf                          # Reverse proxy /api/* -> backend:3000 (SSE proxy_buffering off)
 │   ├── .env.example                        # Frontend environment template
-│   ├── vite.config.ts                      # Vite config with /api dev proxy
+│   ├── vite.config.ts                      # Vite config with /api dev proxy & modern Sass compiler
 │   └── package.json                        # Frontend dependencies and build scripts
 │
 ├── docker-compose.yml                      # Single-command stack: postgres, backend, frontend
@@ -80,5 +107,7 @@ rajtech-task/
 - **Concurrency & Reliability**: Row-level locking (`SELECT ... FOR UPDATE`) with deterministic lock ordering, DB-enforced idempotency keys, optimistic concurrency control (`version`), append-only audit logs, and a 100% local deterministic-first AI rescue planner.
 
 ### Frontend (`frontend/`)
-- **Stack**: React 18, TypeScript, Vite, Axios, served in Docker via Nginx (`:5173`) with `/api/*` reverse-proxied to `backend:3000` (`proxy_buffering off;` for live SSE).
-- **Architecture**: Direct-load dark-mode Operations Console (zero login/auth screens) displaying live fleet capacity, emergency triage with local AI rescue plans, 4 one-click chaos simulators, and the real-time immutable audit trail.
+- **Stack**: React 18, TypeScript, Vite, Material UI (`@mui/material` + `@mui/icons-material`) + `convertupleads-theme`, SCSS Modules (`*.module.scss`), Redux Toolkit, Redux-Saga (`typed-redux-saga`), and Axios, served in Docker via Nginx (`:5173`) with `/api/*` reverse-proxied to `backend:3000` (`proxy_buffering off;` for live SSE).
+- **Architecture**:
+  - **Minimalist White Theme & Tooltips**: Pure white light theme using `convertupleads-theme` (`ThemeProvider`, `CssBaseline`, `DrawerWithHeader`, `Table`, `Button`, `Chip`, `Tooltip`) with zero custom themes, zero gradients, and helpful Material UI `Tooltip`s across all features and buttons.
+  - **Redux Toolkit + Redux-Saga Flow**: Strict `Component (useDispatch/useSelector) -> Slice (base / Success / Failed / reset) -> Saga -> Service -> Axios` architecture across 6 feature modules (`fleet`, `bookings`, `incidents`, `audit`, `simulator`, `snackbar`) with zero authentication.

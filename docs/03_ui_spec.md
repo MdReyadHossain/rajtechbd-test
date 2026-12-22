@@ -1,7 +1,7 @@
 # UI Specification — Operations Console (UI_SPEC.md)
 
-**Frontend Stack:** React + Vite + TypeScript (Tailwind CSS recommended for rapid, clean operations-console styling).\
-**Design Goal:** A high-signal, dark-mode-friendly Logistics Operations Console where an evaluator can immediately observe fleet capacity, trigger all 4 chaos scenarios with one click, and visually verify concurrency safety, idempotency, local AI rescue reasoning, and conflict resolution.
+**Frontend Stack:** React 18 + Vite + TypeScript + Material UI (`@mui/material` & `@mui/icons-material`) + `convertupleads-theme` + SCSS Modules (`*.module.scss`) + Redux Toolkit + Redux-Saga.\
+**Design Goal:** A minimalist, pure-white light-theme Logistics Operations Console built strictly on `convertupleads-theme` and Material UI (zero custom themes, zero gradients) with Material UI `Tooltip`s explaining complex features, invariants, and buttons. Every API call flows through Redux Toolkit slices, Redux-Saga workers, and Axios domain services (`Component -> useDispatch -> Slice -> Saga -> Service -> Axios`).
 
 ---
 
@@ -34,30 +34,32 @@ Use a single-page dashboard layout with 4 distinct zones (no login screen, loads
 3. **Main Split Workspace (2 Columns):**
 
    * **Left Column (60%): Live Fleet & Pallet Capacity Grid**
-     * Cards/table of all refrigerated trucks showing:
+     * Outlined white Material UI cards of all refrigerated trucks showing:
        * Truck Code & Route (`Hub A -> Hub B`).
-       * Temperature Zone badge (`-20°C Frozen` in cyan, `2-8°C Chilled` in indigo) + current live temp.
-       * Pallet Capacity progress bar (`booked / total` pallets) with strict visual check that `booked <= total`.
-       * Status badge (`ACTIVE`, `COOLING_FAILURE` pulsing red, `RESCUE_DISPATCHED`).
-     * Quick **Manual Split-Booking Modal/Drawer** allowing an evaluator to manually book pallets across 1 or 2 trucks.
+       * Temperature Zone tonal `Chip` (`-20°C Frozen` in info blue, `2–8°C Chilled` in primary) + live temperature with `Tooltip`.
+       * Pallet Capacity `LinearProgress` bar (`booked / total` pallets) with strict visual check that `booked <= total`.
+       * Status tonal `Chip` (`ACTIVE`, `COOLING FAILURE`, `RESCUE IN PROGRESS`).
+     * Quick **Manual Split-Booking Drawer** (`DrawerWithHeader` from `convertupleads-theme`) allowing an evaluator to manually book pallets across 1 or 2 trucks with custom or reused `Idempotency-Key`.
    * **Right Column (40%): Emergency Triage & Local AI Rescue Planner**
-     * Lists open/resolved cooling incidents with remaining spoilage countdown timer.
+     * Lists open/resolved cooling incidents with remaining spoilage countdown timer and version `Chip`.
      * For each open incident, displays ranked **Local AI Rescue Plans**:
-       * Rank & AI Confidence Score (e.g., `Score: 94/100`).
-       * Deterministic Safety Badges (green checkmarks): `Temp Match`, `Capacity Verified`, `ETA < Spoilage Window`.
-       * Structured AI Rationale text (e.g., *"Selected TRK-04 (ETA 18m vs 45m spoilage window). Single-truck transfer avoids split-cargo handling delay."*).
-       * **Approve Plan** button (sends current `expectedVersion` and dispatcher name).
+       * Rank & AI Confidence Score `Chip` (e.g., `Score: 94/100`) with scoring-weight `Tooltip`.
+       * Deterministic Safety Badges (green `Chip`s with explanatory `Tooltip`s): `Temp Match`, `Capacity Verified`, `ETA < Spoilage Window`.
+       * Structured AI Rationale callout box (e.g., *"Selected TRK-04 (ETA 18m vs 45m spoilage window). Single-truck transfer avoids split-cargo handling delay."*).
+       * **Approve Plan** button with `Tooltip` (dispatches `approveRescuePlan` with `expectedVersion` and dispatcher name).
 
 4. **Bottom Panel: Immutable Audit Trail & Live Event Stream**
 
-   * Real-time scrolling table of `audit_logs` showing:
-     * Timestamp, Event Type (`BOOKING_CONFIRMED`, `SPLIT_ROLLBACK`, `IDEMPOTENT_REPLAY`, `INCIDENT_OPENED`, `RESCUE_APPROVED`, `OVERRIDE_CONFLICT_REJECTED`), Actor, Entity ID, Version, and concise JSON details.
-   * Filter pills by event type so evaluators can inspect conflicts and rollbacks immediately.
+   * Real-time scrolling `Table variant="bordered"` (`convertupleads-theme`) of `audit_logs` showing:
+     * Timestamp, Event Type (`BOOKING_CONFIRMED`, `SPLIT_ROLLBACK`, `IDEMPOTENT_REPLAY`, `INCIDENT_OPENED`, `RESCUE_APPROVED`, `OVERRIDE_CONFLICT_REJECTED`), Actor, Entity ID, Version, and concise JSON details (with full JSON `Tooltip`).
+   * Clickable Material UI filter `Chip`s by event type so evaluators can inspect conflicts and rollbacks immediately.
 
 ---
 
-## 2. Visual Feedback & Error States
+## 2. Visual Feedback, Tooltips & Error States
 
-* **`409 Conflict` (Override Race):** Display a clear amber/red toast and highlight the losing request in the Audit Log without crashing the UI; automatically refresh the incident to show the winning plan.
+* **Minimalist Light Design:** Pure white background (`#ffffff`), zero gradients, strictly `convertupleads-theme` / Material UI components, with component-scoped `*.module.scss` files for layout adjustments.
+* **Tooltips Everywhere:** Material UI `Tooltip` (`arrow`) explains all simulator buttons, KPIs, temperature zone badges, `booked <= total` invariants, optimistic concurrency version chips, AI scoring weights, and deterministic safety proofs.
+* **`409 Conflict` (Override Race):** Display a clear warning/error Material UI `Alert` notification via Redux `snackbar` slice and highlight the losing request row in the Audit Log without crashing the UI; automatically refresh the incident to show the winning plan.
 * **Atomic Rollback:** Clearly show rolled-back split-booking attempts in the simulator summary and audit log, proving zero partial pallets were reserved.
-* **Idempotent Replay:** Visually tag replayed responses with an `IDEMPOTENT REPLAY` badge.
+* **Idempotent Replay:** Visually tag replayed responses with an `IDEMPOTENT REPLAY` `Chip`.

@@ -1,0 +1,11 @@
+.pageRoot {
+    min-height: 100vh;
+    background-color: #ffffff;
+    padding: 20px 0 40px;
+}
+
+.contentStack {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}

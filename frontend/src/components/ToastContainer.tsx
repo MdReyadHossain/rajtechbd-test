@@ -1,38 +1,63 @@
-import React from 'react';
-import { ToastItem } from '../types/coldchain.types';
+import React, { useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { Alert, AlertTitle, Box, Chip, Stack } from 'convertupleads-theme';
+import { selectSnackbarItems } from '../state/features/snackbar/snackbar.selector';
+import { dismissSnackbar } from '../state/features/snackbar/snackbar.slice';
+import styles from './ToastContainer.module.scss';
 
-interface ToastContainerProps {
-    toasts: ToastItem[];
-    onDismiss: (id: string) => void;
-}
+export const ToastContainer: React.FC = () => {
+    const dispatch = useDispatch();
+    const toasts = useSelector(selectSnackbarItems);
 
-export const ToastContainer: React.FC<ToastContainerProps> = ({
-    toasts,
-    onDismiss,
-}) => {
+    useEffect(() => {
+        if (toasts.length === 0) return;
+
+        const timers = toasts.map((toast) =>
+            window.setTimeout(() => {
+                dispatch(dismissSnackbar(toast.id));
+            }, 6000),
+        );
+
+        return () => {
+            timers.forEach((id) => window.clearTimeout(id));
+        };
+    }, [toasts, dispatch]);
+
     if (toasts.length === 0) return null;
 
     return (
-        <div className="toast-stack" aria-live="polite">
-            {toasts.map((toast) => (
-                <div key={toast.id} className={`toast-item toast-${toast.variant}`}>
-                    <div className="toast-body">
-                        <div className="toast-title-row">
-                            <strong>{toast.title}</strong>
-                            {toast.badge && <span className="toast-badge">{toast.badge}</span>}
-                        </div>
-                        <p>{toast.message}</p>
-                    </div>
-                    <button
-                        type="button"
-                        className="toast-close"
-                        onClick={() => onDismiss(toast.id)}
-                        aria-label="Dismiss notification"
+        <Box className={styles.toastStack} aria-live="polite">
+            <Stack spacing={1}>
+                {toasts.map((toast) => (
+                    <Alert
+                        key={toast.id}
+                        severity={toast.variant}
+                        variant="standard"
+                        onClose={() => dispatch(dismissSnackbar(toast.id))}
+                        sx={{
+                            bgcolor: '#ffffff',
+                            border: '1px solid',
+                            borderColor: 'divider',
+                            boxShadow: 2,
+                        }}
                     >
-                        ✕
-                    </button>
-                </div>
-            ))}
-        </div>
+                        <AlertTitle
+                            sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.25 }}
+                        >
+                            <span>{toast.title}</span>
+                            {toast.badge && (
+                                <Chip
+                                    label={toast.badge}
+                                    size="xSmall"
+                                    variant="tonal"
+                                    color={toast.variant}
+                                />
+                            )}
+                        </AlertTitle>
+                        {toast.message}
+                    </Alert>
+                ))}
+            </Stack>
+        </Box>
     );
 };

@@ -1,5 +1,19 @@
 import React from 'react';
+import {
+    Box,
+    Chip,
+    Paper,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TableRow,
+    Tooltip,
+    Typography,
+} from 'convertupleads-theme';
 import { AuditLog } from '../types/coldchain.types';
+import styles from './AuditTrailPanel.module.scss';
 
 interface AuditTrailPanelProps {
     logs: AuditLog[];
@@ -18,29 +32,30 @@ const FILTER_OPTIONS = [
     'OVERRIDE_CONFLICT_REJECTED',
 ] as const;
 
-function getEventBadgeClass(eventType: string): string {
+function getEventColor(
+    eventType: string,
+): 'success' | 'error' | 'info' | 'warning' | 'default' {
     switch (eventType) {
         case 'BOOKING_CONFIRMED':
         case 'RESCUE_APPROVED':
-            return 'audit-badge-green';
+            return 'success';
         case 'SPLIT_ROLLBACK':
         case 'BOOKING_REJECTED':
         case 'OVERRIDE_CONFLICT_REJECTED':
         case 'RESCUE_COMMIT_REJECTED':
-            return 'audit-badge-red';
+            return 'error';
         case 'IDEMPOTENT_REPLAY':
         case 'IOT_ALERT_DEDUPLICATED':
-            return 'audit-badge-indigo';
+            return 'info';
         case 'INCIDENT_OPENED':
-            return 'audit-badge-amber';
+            return 'warning';
         default:
-            return 'audit-badge-slate';
+            return 'default';
     }
 }
 
 function formatTime(iso: string): string {
-    const d = new Date(iso);
-    return d.toLocaleTimeString([], {
+    return new Date(iso).toLocaleTimeString([], {
         hour12: false,
         hour: '2-digit',
         minute: '2-digit',
@@ -50,7 +65,7 @@ function formatTime(iso: string): string {
 
 function summarizeDetails(details: Record<string, unknown>): string {
     const raw = JSON.stringify(details);
-    return raw.length > 180 ? `${raw.slice(0, 177)}...` : raw;
+    return raw.length > 160 ? `${raw.slice(0, 157)}...` : raw;
 }
 
 export const AuditTrailPanel: React.FC<AuditTrailPanelProps> = ({
@@ -64,93 +79,115 @@ export const AuditTrailPanel: React.FC<AuditTrailPanelProps> = ({
             : logs.filter((log) => log.eventType === activeFilter);
 
     return (
-        <section className="panel audit-panel" data-testid="audit-trail-panel">
-            <div className="panel-header audit-header">
-                <div>
-                    <h2 className="panel-title">Immutable Audit Trail &amp; Live Event Log</h2>
-                    <p className="panel-desc">
-                        Append-only PostgreSQL log (independent transaction persists rolled-back conflicts &amp; split rollbacks)
-                    </p>
-                </div>
-                <span className="audit-count">
+        <Paper
+            variant="outlined"
+            sx={{ p: 2.5 }}
+            className={styles.panelPaper}
+            data-testid="audit-trail-panel"
+        >
+            <Box className={styles.panelHeader}>
+                <Box>
+                    <Typography variant="subtitle1" fontWeight={700} color="text.primary">
+                        Immutable Audit Trail
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                        Append-only PostgreSQL event log (persists rolled-back conflicts &amp; retries independently)
+                    </Typography>
+                </Box>
+                <Typography variant="caption" color="text.secondary" fontWeight={600}>
                     Showing {filteredLogs.length} / {logs.length} events
-                </span>
-            </div>
+                </Typography>
+            </Box>
 
-            <div className="filter-pills" role="tablist" aria-label="Filter audit events">
+            <Box className={styles.filterRow} role="tablist" aria-label="Filter audit events">
                 {FILTER_OPTIONS.map((filter) => {
                     const count =
                         filter === 'ALL'
                             ? logs.length
                             : logs.filter((l) => l.eventType === filter).length;
+                    const active = activeFilter === filter;
+
                     return (
-                        <button
+                        <Tooltip
                             key={filter}
-                            type="button"
-                            className={`filter-pill ${activeFilter === filter ? 'filter-pill-active' : ''}`}
-                            onClick={() => onSelectFilter(filter)}
-                            data-testid={`audit-filter-${filter}`}
+                            arrow
+                            title={`Filter audit trail by ${filter.replace(/_/g, ' ')}`}
                         >
-                            {filter.replace(/_/g, ' ')} ({count})
-                        </button>
+                            <Chip
+                                clickable
+                                size="small"
+                                color={active ? 'primary' : 'default'}
+                                variant={active ? 'filled' : 'outlined'}
+                                label={`${filter.replace(/_/g, ' ')} (${count})`}
+                                onClick={() => onSelectFilter(filter)}
+                                data-testid={`audit-filter-${filter}`}
+                            />
+                        </Tooltip>
                     );
                 })}
-            </div>
+            </Box>
 
-            <div className="audit-table-wrap">
-                <table className="audit-table">
-                    <thead>
-                        <tr>
-                            <th>Time</th>
-                            <th>Event Type</th>
-                            <th>Actor</th>
-                            <th>Entity</th>
-                            <th>Ver</th>
-                            <th>Details</th>
-                        </tr>
-                    </thead>
-                    <tbody>
+            <TableContainer component={Paper} variant="outlined" className={styles.tableContainer}>
+                <Table variant="bordered" size="small" stickyHeader>
+                    <TableHead>
+                        <TableRow>
+                            <TableCell>Time</TableCell>
+                            <TableCell>Event Type</TableCell>
+                            <TableCell>Actor</TableCell>
+                            <TableCell>Entity</TableCell>
+                            <TableCell>Ver</TableCell>
+                            <TableCell>Details</TableCell>
+                        </TableRow>
+                    </TableHead>
+                    <TableBody>
                         {filteredLogs.length === 0 ? (
-                            <tr>
-                                <td colSpan={6} className="audit-empty">
-                                    No audit entries match this filter yet.
-                                </td>
-                            </tr>
+                            <TableRow>
+                                <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                                    <Typography variant="body2" color="text.secondary">
+                                        No audit entries match this filter yet.
+                                    </Typography>
+                                </TableCell>
+                            </TableRow>
                         ) : (
                             filteredLogs.map((log) => {
                                 const isConflict =
                                     log.eventType === 'OVERRIDE_CONFLICT_REJECTED' ||
                                     log.eventType === 'SPLIT_ROLLBACK';
                                 return (
-                                    <tr
+                                    <TableRow
                                         key={log.id}
-                                        className={isConflict ? 'audit-row-highlight' : ''}
+                                        className={isConflict ? styles.conflictRow : ''}
                                     >
-                                        <td className="mono">{formatTime(log.createdAt)}</td>
-                                        <td>
-                                            <span
-                                                className={`audit-badge ${getEventBadgeClass(log.eventType)}`}
-                                            >
-                                                {log.eventType}
-                                            </span>
-                                        </td>
-                                        <td className="mono">{log.actor}</td>
-                                        <td className="mono">
+                                        <TableCell className={styles.monoText}>
+                                            {formatTime(log.createdAt)}
+                                        </TableCell>
+                                        <TableCell>
+                                            <Chip
+                                                size="xSmall"
+                                                variant="tonal"
+                                                color={getEventColor(log.eventType)}
+                                                label={log.eventType}
+                                            />
+                                        </TableCell>
+                                        <TableCell className={styles.monoText}>{log.actor}</TableCell>
+                                        <TableCell className={styles.monoText}>
                                             {log.entityType}:{log.entityId.slice(0, 14)}
-                                        </td>
-                                        <td className="mono">
+                                        </TableCell>
+                                        <TableCell className={styles.monoText}>
                                             {log.version !== null ? `v${log.version}` : '—'}
-                                        </td>
-                                        <td className="mono audit-details-cell" title={JSON.stringify(log.details, null, 2)}>
-                                            {summarizeDetails(log.details)}
-                                        </td>
-                                    </tr>
+                                        </TableCell>
+                                        <TableCell className={`${styles.monoText} ${styles.detailsCell}`}>
+                                            <Tooltip arrow title={JSON.stringify(log.details, null, 2)}>
+                                                <span>{summarizeDetails(log.details)}</span>
+                                            </Tooltip>
+                                        </TableCell>
+                                    </TableRow>
                                 );
                             })
                         )}
-                    </tbody>
-                </table>
-            </div>
-        </section>
+                    </TableBody>
+                </Table>
+            </TableContainer>
+        </Paper>
     );
 };
