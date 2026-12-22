@@ -64,15 +64,15 @@
 
 ## Milestone 5: React Operations Console & 4 Chaos Simulators
 
-* \[ \] Build the Operations Console header with live SSE connection indicator, fleet KPIs, and the **Reset Seed Data** button.
-* \[ \] Build the **Live Fleet & Pallet Capacity Grid** showing truck codes, routes, temperature zones, live pallet bars (`booked / total`), and status badges, plus a manual single/split-booking drawer.
-* \[ \] Build the **Emergency Triage & Local AI Rescue Planner** panel showing open incidents, spoilage countdowns, ranked rescue plans, deterministic proof badges, AI rationale, and Approve buttons.
-* \[ \] Build **Simulator 1 (Flash-Surge & Split-Booking):** Fires 50 concurrent booking requests and displays `Confirmed | Atomic Rollbacks | Oversold: 0`.
-* \[ \] Build **Simulator 2 (ERP & IoT Retry Storm):** Fires 20 simultaneous identical requests with the same `Idempotency-Key` and displays `Executed Once: 1 | Idempotent Replays: 19 | Double-Booked: 0`.
-* \[ \] Build **Simulator 3 (Mid-Route Cooling Failure):** Triggers a cooling failure on a selected active truck and immediately populates ranked local AI rescue plans.
-* \[ \] Build **Simulator 4 (Simultaneous Dispatcher Override Race):** Fires two competing rescue approvals at the exact same millisecond and displays `Winner: 200 OK | Loser: 409 Conflict`.
-* \[ \] Build the filterable, real-time **Immutable Audit Trail** table at the bottom of the console.
-* \[ \] **Verification:** Test all 4 simulators in the browser and confirm real-time SSE updates, zero console errors, and accurate metrics.
+- [x] Build the Operations Console header with live SSE connection indicator, fleet KPIs, and the **Reset Seed Data** button.
+- [x] Build the **Live Fleet & Pallet Capacity Grid** showing truck codes, routes, temperature zones, live pallet bars (`booked / total`), and status badges, plus a manual single/split-booking drawer.
+- [x] Build the **Emergency Triage & Local AI Rescue Planner** panel showing open incidents, spoilage countdowns, ranked rescue plans, deterministic proof badges, AI rationale, and Approve buttons.
+- [x] Build **Simulator 1 (Flash-Surge & Split-Booking):** Fires 50 concurrent booking requests and displays `Confirmed | Atomic Rollbacks | Oversold: 0`.
+- [x] Build **Simulator 2 (ERP & IoT Retry Storm):** Fires 20 simultaneous identical requests with the same `Idempotency-Key` and displays `Executed Once: 1 | Idempotent Replays: 19 | Double-Booked: 0`.
+- [x] Build **Simulator 3 (Mid-Route Cooling Failure):** Triggers a cooling failure on a selected active truck and immediately populates ranked local AI rescue plans.
+- [x] Build **Simulator 4 (Simultaneous Dispatcher Override Race):** Fires two competing rescue approvals at the exact same millisecond and displays `Winner: 200 OK | Loser: 409 Conflict`.
+- [x] Build the filterable, real-time **Immutable Audit Trail** table at the bottom of the console.
+- [x] **Verification:** Test all 4 simulators in the browser and confirm real-time SSE updates, zero console errors, and accurate metrics.
 
 ---
 
