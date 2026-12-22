@@ -79,6 +79,6 @@
 
 ## Milestone 6: Clean-Room Docker Verification & Submission Prep
 
-* \[ \] Run a full clean-room test: `docker compose down -v && docker compose up --build` and verify every simulator works end-to-end immediately after boot.
-* \[ \] Write `README.md` with the **single Docker build & run command at the very top**, the list of AI coding agent(s) used, architecture summary, and simulator walkthrough.
-* \[ \] Commit the original, unmodified AI coding agent log as `git-log.md` in the repository root.
+- [x] Run a full clean-room test: `docker compose down -v && docker compose up --build` and verify every simulator works end-to-end immediately after boot.
+- [x] Write `README.md` with the **single Docker build & run command at the very top**, the list of AI coding agent(s) used, architecture summary, and simulator walkthrough.
+- [x] Commit the original, unmodified AI coding agent log as `git-log.md` in the repository root.
