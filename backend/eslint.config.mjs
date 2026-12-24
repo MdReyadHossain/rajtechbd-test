@@ -1,45 +1,36 @@
-export default {
-    root: true,
-    env: { browser: true, es2020: true },
-    extends: [
-        'eslint:recommended',
-        'plugin:@typescript-eslint/recommended',
-        'plugin:react-hooks/recommended',
-        'plugin:react/recommended',
-        'plugin:react/jsx-runtime',
-        'prettier',
-    ],
-    overrides: [
-        {
-            env: {
-                node: true,
+import eslint from '@eslint/js';
+import eslintConfigPrettier from 'eslint-config-prettier';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+
+export default tseslint.config(
+    {
+        ignores: ['dist/**', 'coverage/**', 'node_modules/**', 'eslint.config.mjs'],
+    },
+    eslint.configs.recommended,
+    ...tseslint.configs.recommended,
+    eslintConfigPrettier,
+    {
+        languageOptions: {
+            globals: {
+                ...globals.node,
+                ...globals.jest,
             },
-            files: ['.eslintrc.{js,cjs}'],
-            parserOptions: {
-                sourceType: 'script',
-            },
+            sourceType: 'commonjs',
         },
-    ],
-    parserOptions: {
-        ecmaVersion: 'latest',
-        sourceType: 'module',
-    },
-    ignorePatterns: ['dist', '.eslintrc.cjs'],
-    parser: '@typescript-eslint/parser',
-    plugins: ['react-refresh', 'react'],
-    rules: {
-        '@typescript-eslint/no-unused-vars': ['off'],
-        // 'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
-        'react-refresh/only-export-components': ['off'],
-        '@typescript-eslint/ban-ts-comment': ['off'],
-        'react-hooks/exhaustive-deps': ['off'],
-        'react/no-unescaped-entities': ['off'],
-        '@typescript-eslint/no-explicit-any': ['off'],
-        'no-useless-escape': ['off'],
-    },
-    settings: {
-        react: {
-            version: 'detect', // Automatically includes the React version
+        rules: {
+            '@typescript-eslint/interface-name-prefix': 'off',
+            '@typescript-eslint/explicit-function-return-type': 'off',
+            '@typescript-eslint/explicit-module-boundary-types': 'off',
+            '@typescript-eslint/no-explicit-any': 'off',
+            '@typescript-eslint/no-unused-vars': [
+                'error',
+                {
+                    argsIgnorePattern: '^_',
+                    varsIgnorePattern: '^_',
+                    caughtErrorsIgnorePattern: '^_',
+                },
+            ],
         },
     },
-};
+);

@@ -13,6 +13,13 @@ import {
     Typography,
 } from 'convertupleads-theme';
 import { AuditLog } from '../types/coldchain.types';
+import {
+    formatActorLabel,
+    formatAuditDetailsSummary,
+    formatAuditDetailsTooltip,
+    formatAuditEventType,
+    formatEntityLabel,
+} from '../utils/uiFormatters';
 import styles from './AuditTrailPanel.module.scss';
 
 interface AuditTrailPanelProps {
@@ -63,11 +70,6 @@ function formatTime(iso: string): string {
     });
 }
 
-function summarizeDetails(details: Record<string, unknown>): string {
-    const raw = JSON.stringify(details);
-    return raw.length > 160 ? `${raw.slice(0, 157)}...` : raw;
-}
-
 export const AuditTrailPanel: React.FC<AuditTrailPanelProps> = ({
     logs,
     activeFilter,
@@ -91,7 +93,7 @@ export const AuditTrailPanel: React.FC<AuditTrailPanelProps> = ({
                         Immutable Audit Trail
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Append-only PostgreSQL event log (persists rolled-back conflicts &amp; retries independently)
+                        Append-only operational ledger preserving confirmed actions, rolled-back conflicts, and duplicate replays
                     </Typography>
                 </Box>
                 <Typography variant="caption" color="text.secondary" fontWeight={600}>
@@ -106,19 +108,20 @@ export const AuditTrailPanel: React.FC<AuditTrailPanelProps> = ({
                             ? logs.length
                             : logs.filter((l) => l.eventType === filter).length;
                     const active = activeFilter === filter;
+                    const friendlyLabel = formatAuditEventType(filter);
 
                     return (
                         <Tooltip
                             key={filter}
                             arrow
-                            title={`Filter audit trail by ${filter.replace(/_/g, ' ')}`}
+                            title={`Filter audit trail by ${friendlyLabel}`}
                         >
                             <Chip
                                 clickable
                                 size="small"
                                 color={active ? 'primary' : 'default'}
                                 variant={active ? 'filled' : 'outlined'}
-                                label={`${filter.replace(/_/g, ' ')} (${count})`}
+                                label={`${friendlyLabel} (${count})`}
                                 onClick={() => onSelectFilter(filter)}
                                 data-testid={`audit-filter-${filter}`}
                             />
@@ -132,11 +135,11 @@ export const AuditTrailPanel: React.FC<AuditTrailPanelProps> = ({
                     <TableHead>
                         <TableRow>
                             <TableCell>Time</TableCell>
-                            <TableCell>Event Type</TableCell>
+                            <TableCell>Event</TableCell>
                             <TableCell>Actor</TableCell>
-                            <TableCell>Entity</TableCell>
-                            <TableCell>Ver</TableCell>
-                            <TableCell>Details</TableCell>
+                            <TableCell>Record</TableCell>
+                            <TableCell>Rev</TableCell>
+                            <TableCell>Operational Summary</TableCell>
                         </TableRow>
                     </TableHead>
                     <TableBody>
@@ -153,6 +156,12 @@ export const AuditTrailPanel: React.FC<AuditTrailPanelProps> = ({
                                 const isConflict =
                                     log.eventType === 'OVERRIDE_CONFLICT_REJECTED' ||
                                     log.eventType === 'SPLIT_ROLLBACK';
+                                const summaryText = formatAuditDetailsSummary(
+                                    log.eventType,
+                                    log.details,
+                                );
+                                const tooltipText = formatAuditDetailsTooltip(log.details);
+
                                 return (
                                     <TableRow
                                         key={log.id}
@@ -166,19 +175,19 @@ export const AuditTrailPanel: React.FC<AuditTrailPanelProps> = ({
                                                 size="xSmall"
                                                 variant="tonal"
                                                 color={getEventColor(log.eventType)}
-                                                label={log.eventType}
+                                                label={formatAuditEventType(log.eventType)}
                                             />
                                         </TableCell>
-                                        <TableCell className={styles.monoText}>{log.actor}</TableCell>
+                                        <TableCell>{formatActorLabel(log.actor)}</TableCell>
                                         <TableCell className={styles.monoText}>
-                                            {log.entityType}:{log.entityId.slice(0, 14)}
+                                            {formatEntityLabel(log.entityType, log.entityId)}
                                         </TableCell>
                                         <TableCell className={styles.monoText}>
-                                            {log.version !== null ? `v${log.version}` : '—'}
+                                            {log.version !== null ? `Rev ${log.version}` : '—'}
                                         </TableCell>
-                                        <TableCell className={`${styles.monoText} ${styles.detailsCell}`}>
-                                            <Tooltip arrow title={JSON.stringify(log.details, null, 2)}>
-                                                <span>{summarizeDetails(log.details)}</span>
+                                        <TableCell className={styles.detailsCell}>
+                                            <Tooltip arrow title={tooltipText}>
+                                                <span>{summaryText}</span>
                                             </Tooltip>
                                         </TableCell>
                                     </TableRow>

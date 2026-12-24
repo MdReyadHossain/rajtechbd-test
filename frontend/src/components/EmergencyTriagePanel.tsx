@@ -15,6 +15,12 @@ import {
     Typography,
 } from 'convertupleads-theme';
 import { CoolingIncident } from '../types/coldchain.types';
+import {
+    formatActorLabel,
+    formatIncidentStatus,
+    formatPlanStatus,
+    sanitizeMessageText,
+} from '../utils/uiFormatters';
 import styles from './EmergencyTriagePanel.module.scss';
 
 interface EmergencyTriagePanelProps {
@@ -30,6 +36,9 @@ interface EmergencyTriagePanelProps {
 function formatCountdown(createdAt: string, windowMinutes: number, nowMs: number): string {
     const deadlineMs = new Date(createdAt).getTime() + windowMinutes * 60_000;
     const diffSec = Math.max(0, Math.floor((deadlineMs - nowMs) / 1000));
+    if (diffSec === 0) {
+        return 'Expired (00m 00s)';
+    }
     const mins = Math.floor(diffSec / 60);
     const secs = diffSec % 60;
     return `${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
@@ -61,13 +70,13 @@ export const EmergencyTriagePanel: React.FC<EmergencyTriagePanelProps> = ({
                         Emergency Triage &amp; Local AI Rescue
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Deterministic safety guardrails + local weighted scoring
+                        Deterministic safety guardrails + local weighted rescue scoring
                     </Typography>
                 </Box>
 
                 <Tooltip
                     arrow
-                    title="Select which dispatcher identity is recorded in the immutable audit trail when approving a plan"
+                    title="Select which dispatcher identity is recorded in the permanent audit trail when approving a rescue plan"
                 >
                     <TextField
                         select
@@ -75,11 +84,12 @@ export const EmergencyTriagePanel: React.FC<EmergencyTriagePanelProps> = ({
                         label="Dispatcher"
                         value={dispatcherName}
                         onChange={(e) => setDispatcherName(e.target.value)}
+                        inputProps={{ 'data-testid': 'triage-dispatcher-select' }}
                         sx={{ minWidth: 165 }}
                     >
                         <MenuItem value="Dispatcher Alpha">Dispatcher Alpha</MenuItem>
                         <MenuItem value="Dispatcher Beta">Dispatcher Beta</MenuItem>
-                        <MenuItem value="Ops Lead Gamma">Ops Lead Gamma</MenuItem>
+                        <MenuItem value="Operations Lead">Operations Lead</MenuItem>
                     </TextField>
                 </Tooltip>
             </Box>
@@ -97,7 +107,9 @@ export const EmergencyTriagePanel: React.FC<EmergencyTriagePanelProps> = ({
                 <Stack spacing={2}>
                     {incidents.map((incident) => {
                         const isOpen = incident.status === 'OPEN';
-                        const truckCode = incident.truck?.code ?? incident.truckId.slice(0, 8);
+                        const truckCode =
+                            incident.truck?.code ??
+                            `#${incident.truckId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toUpperCase()}`;
                         const countdown = isOpen
                             ? formatCountdown(
                                   incident.createdAt,
@@ -123,17 +135,17 @@ export const EmergencyTriagePanel: React.FC<EmergencyTriagePanelProps> = ({
                                                 size="xSmall"
                                                 variant="tonal"
                                                 color={isOpen ? 'error' : 'success'}
-                                                label={incident.status.replace(/_/g, ' ')}
+                                                label={formatIncidentStatus(incident.status)}
                                             />
                                             <Tooltip
                                                 arrow
-                                                title="Optimistic concurrency version column — approval requires matching expectedVersion and increments it atomically"
+                                                title="Concurrency revision number — approval requires matching the active revision and increments it atomically to prevent double dispatch"
                                             >
                                                 <Chip
                                                     size="xSmall"
                                                     variant="outlined"
                                                     color="primary"
-                                                    label={`v${incident.version}`}
+                                                    label={`Rev ${incident.version}`}
                                                 />
                                             </Tooltip>
                                         </Box>
@@ -149,7 +161,7 @@ export const EmergencyTriagePanel: React.FC<EmergencyTriagePanelProps> = ({
 
                                     <Tooltip
                                         arrow
-                                        title="Time remaining before cargo spoils; Stage 1 hard-rejects any rescue truck with ETA >= remaining spoilage window"
+                                        title="Time remaining before cargo spoils; any candidate truck arriving at or after the spoilage deadline is automatically excluded"
                                     >
                                         <Box className={styles.spoilageBox}>
                                             <Typography variant="caption" color="text.secondary" display="block">
@@ -179,15 +191,21 @@ export const EmergencyTriagePanel: React.FC<EmergencyTriagePanelProps> = ({
 
                                 {!isOpen && incident.approvedBy && (
                                     <Alert severity="success" sx={{ mt: 1.5, py: 0.5 }}>
-                                        Approved by <strong>{incident.approvedBy}</strong> (version v
+                                        Approved by <strong>{formatActorLabel(incident.approvedBy)}</strong> (Rev{' '}
                                         {incident.version})
                                     </Alert>
                                 )}
 
                                 {incident.rescuePlans.length === 0 ? (
-                                    <Alert severity="warning" sx={{ mt: 1.5 }}>
-                                        No feasible safe rescue plan within spoilage window and compatible zone.
-                                    </Alert>
+                                    incident.distressedPallets === 0 ? (
+                                        <Alert severity="info" sx={{ mt: 1.5 }}>
+                                            No active cargo pallets aboard — truck marked out of service without requiring a rescue transfer.
+                                        </Alert>
+                                    ) : (
+                                        <Alert severity="warning" sx={{ mt: 1.5 }}>
+                                            No feasible safe rescue plan within spoilage window and compatible zone.
+                                        </Alert>
+                                    )
                                 ) : (
                                     <Stack spacing={1.5} sx={{ mt: 1.5 }}>
                                         {incident.rescuePlans.map((plan) => {
@@ -215,7 +233,7 @@ export const EmergencyTriagePanel: React.FC<EmergencyTriagePanelProps> = ({
                                                             </Typography>
                                                             <Tooltip
                                                                 arrow
-                                                                title="100% local AI score: Spoilage Safety Margin (45%) + Single-Truck Bonus (25%) + Hub Alignment (20%) + Capacity Fit (10%)"
+                                                                title="100% local AI score: Spoilage Safety Margin (45%) + Single-Truck Consolidation (25%) + Hub Alignment (20%) + Capacity Fit (10%)"
                                                             >
                                                                 <Chip
                                                                     size="xSmall"
@@ -239,7 +257,7 @@ export const EmergencyTriagePanel: React.FC<EmergencyTriagePanelProps> = ({
                                                                       ? 'default'
                                                                       : 'info'
                                                             }
-                                                            label={plan.status}
+                                                            label={formatPlanStatus(plan.status)}
                                                         />
                                                     </Box>
 
@@ -253,12 +271,12 @@ export const EmergencyTriagePanel: React.FC<EmergencyTriagePanelProps> = ({
                                                                 variant="tonal"
                                                                 color={checks.tempMatch ? 'success' : 'error'}
                                                                 icon={<CheckCircleOutlineIcon />}
-                                                                label="Temp Match"
+                                                                label="Temperature Match"
                                                             />
                                                         </Tooltip>
                                                         <Tooltip
                                                             arrow
-                                                            title="Verified: Rescue truck(s) hold sufficient free pallets (re-checked with FOR UPDATE at commit)"
+                                                            title="Verified: Rescue truck holds enough open pallet slots (re-verified under lock before commit)"
                                                         >
                                                             <Chip
                                                                 size="xSmall"
@@ -270,14 +288,14 @@ export const EmergencyTriagePanel: React.FC<EmergencyTriagePanelProps> = ({
                                                         </Tooltip>
                                                         <Tooltip
                                                             arrow
-                                                            title="Verified: Haversine-estimated intercept ETA is strictly less than remaining spoilage window"
+                                                            title="Verified: Estimated intercept arrival time is strictly earlier than the cargo spoilage deadline"
                                                         >
                                                             <Chip
                                                                 size="xSmall"
                                                                 variant="tonal"
                                                                 color={checks.withinSpoilageWindow ? 'success' : 'error'}
                                                                 icon={<CheckCircleOutlineIcon />}
-                                                                label="ETA < Spoilage Window"
+                                                                label="Arrives Before Spoilage"
                                                             />
                                                         </Tooltip>
                                                     </Stack>
@@ -295,14 +313,14 @@ export const EmergencyTriagePanel: React.FC<EmergencyTriagePanelProps> = ({
 
                                                     <Box className={styles.rationaleBox}>
                                                         <Typography variant="caption" color="text.primary">
-                                                            {plan.rationale}
+                                                            {sanitizeMessageText(plan.rationale)}
                                                         </Typography>
                                                     </Box>
 
                                                     {isOpen && plan.status === 'PROPOSED' && (
                                                         <Tooltip
                                                             arrow
-                                                            title={`Submits POST /api/incidents/${incident.id.slice(0, 8)}.../approve with expectedVersion=${incident.version} and Stage 3 row-locked capacity re-verification`}
+                                                            title={`Dispatch Plan #${plan.rank} on Rev ${incident.version} with atomic capacity re-verification`}
                                                         >
                                                             <span>
                                                                 <Button
@@ -311,6 +329,7 @@ export const EmergencyTriagePanel: React.FC<EmergencyTriagePanelProps> = ({
                                                                     variant="contained"
                                                                     color="primary"
                                                                     disabled={approvingPlanId !== null}
+                                                                    data-testid={`btn-approve-plan-${plan.rank}`}
                                                                     onClick={() =>
                                                                         onApprovePlan(
                                                                             incident,
@@ -321,7 +340,7 @@ export const EmergencyTriagePanel: React.FC<EmergencyTriagePanelProps> = ({
                                                                 >
                                                                     {approvingPlanId === plan.id
                                                                         ? 'Approving...'
-                                                                        : `Approve Plan #${plan.rank} (v${incident.version})`}
+                                                                        : `Approve Plan #${plan.rank} (Rev ${incident.version})`}
                                                                 </Button>
                                                             </span>
                                                         </Tooltip>

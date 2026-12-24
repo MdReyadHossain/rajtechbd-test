@@ -2,7 +2,7 @@ import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { DataSource } from 'typeorm';
 import { Truck } from '../../db/entities/truck.entity';
-import { TruckStatus } from '../../db/enums/cold-chain.enums';
+import { TempZone, TruckStatus } from '../../db/enums/cold-chain.enums';
 import { AuditService } from '../audit/audit.service';
 import { EventsService } from '../events/events.service';
 import { BookingsRepository } from './bookings.repository';
@@ -117,10 +117,16 @@ export class BookingsService {
                             }
 
                             if (truck.status !== TruckStatus.ACTIVE) {
+                                const statusLabel =
+                                    truck.status === TruckStatus.COOLING_FAILURE
+                                        ? 'Cooling Failure'
+                                        : truck.status === TruckStatus.RESCUE_IN_PROGRESS
+                                          ? 'Rescue in Progress'
+                                          : 'Out of Service';
                                 throw new BookingDomainError(
                                     HttpStatus.CONFLICT,
                                     'TRUCK_NOT_ACTIVE',
-                                    `Truck ${truck.code} is not ACTIVE (current status: ${truck.status})`,
+                                    `Truck ${truck.code} is not active (current status: ${statusLabel})`,
                                     {
                                         truckId: truck.id,
                                         truckCode: truck.code,
@@ -131,10 +137,18 @@ export class BookingsService {
                             }
 
                             if (truck.tempZone !== dto.tempZone) {
+                                const reqZoneLabel =
+                                    dto.tempZone === TempZone.FROZEN_MINUS_20
+                                        ? '-20°C Frozen'
+                                        : '2–8°C Chilled';
+                                const trkZoneLabel =
+                                    truck.tempZone === TempZone.FROZEN_MINUS_20
+                                        ? '-20°C Frozen'
+                                        : '2–8°C Chilled';
                                 throw new BookingDomainError(
                                     HttpStatus.UNPROCESSABLE_ENTITY,
                                     'TEMP_ZONE_MISMATCH',
-                                    `Temperature zone mismatch on ${truck.code}: required ${dto.tempZone}, truck is ${truck.tempZone}`,
+                                    `Temperature zone mismatch on ${truck.code}: required ${reqZoneLabel}, truck is ${trkZoneLabel}`,
                                     {
                                         truckId: truck.id,
                                         truckCode: truck.code,
@@ -257,7 +271,24 @@ export class BookingsService {
                         completedInTx: true,
                     };
                 } catch (error) {
-                    if (error instanceof BookingDomainError) {
+                    const pgCode =
+                        typeof error === 'object' && error !== null && 'code' in error
+                            ? String((error as { code?: unknown }).code)
+                            : '';
+
+                    const domainError =
+                        error instanceof BookingDomainError
+                            ? error
+                            : pgCode === '23505'
+                              ? new BookingDomainError(
+                                    HttpStatus.CONFLICT,
+                                    'DUPLICATE_REFERENCE_CODE',
+                                    `Shipment reference ${referenceCode} already exists`,
+                                    { referenceCode },
+                                )
+                              : null;
+
+                    if (domainError) {
                         const eventType = isSplitShipment
                             ? 'SPLIT_ROLLBACK'
                             : 'BOOKING_REJECTED';
@@ -268,27 +299,27 @@ export class BookingsService {
                             entityType: 'SHIPMENT',
                             entityId: referenceCode,
                             details: {
-                                reasonCode: error.reasonCode,
-                                reason: error.message,
+                                reasonCode: domainError.reasonCode,
+                                reason: domainError.message,
                                 rolledBack: true,
                                 splitShipment: isSplitShipment,
                                 requestedLegs: dto.legs,
                                 idempotencyKey,
-                                ...error.details,
+                                ...domainError.details,
                             },
                         });
 
                         const failureBody: BookingResponseBody = {
                             status: false,
-                            code: error.statusCode,
-                            message: error.message,
+                            code: domainError.statusCode,
+                            message: domainError.message,
                             rolledBack: true,
-                            reasonCode: error.reasonCode,
-                            details: error.details,
+                            reasonCode: domainError.reasonCode,
+                            details: domainError.details,
                         };
 
                         return {
-                            statusCode: error.statusCode,
+                            statusCode: domainError.statusCode,
                             body: failureBody,
                             completedInTx: false,
                         };

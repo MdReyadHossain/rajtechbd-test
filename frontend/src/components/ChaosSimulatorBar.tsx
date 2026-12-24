@@ -22,6 +22,7 @@ import {
     RetryStormSummary,
     Truck,
 } from '../types/coldchain.types';
+import { formatActorLabel, sanitizeMessageText } from '../utils/uiFormatters';
 import styles from './ChaosSimulatorBar.module.scss';
 
 interface ChaosSimulatorBarProps {
@@ -30,6 +31,7 @@ interface ChaosSimulatorBarProps {
     selectedFailureTruckId: string;
     onSelectFailureTruckId: (truckId: string) => void;
     runningScenario: number | null;
+    isResetting?: boolean;
     flashSurgeResult: FlashSurgeSummary | null;
     retryStormResult: RetryStormSummary | null;
     coolingFailureResult: string | null;
@@ -46,6 +48,7 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
     selectedFailureTruckId,
     onSelectFailureTruckId,
     runningScenario,
+    isResetting = false,
     flashSurgeResult,
     retryStormResult,
     coolingFailureResult,
@@ -61,7 +64,12 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
         (openIncident?.rescuePlans?.filter((p) => p.status === 'PROPOSED').length ?? 0) >= 2;
 
     return (
-        <Paper variant="outlined" sx={{ p: 2.5 }} className={styles.bannerPaper}>
+        <Paper
+            variant="outlined"
+            sx={{ p: 2.5 }}
+            className={styles.bannerPaper}
+            data-testid="chaos-simulator-bar"
+        >
             <Box className={styles.sectionHeader}>
                 <Box className={styles.titleRow}>
                     <Typography variant="subtitle1" fontWeight={700} color="text.primary">
@@ -69,13 +77,13 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
                     </Typography>
                     <Tooltip
                         arrow
-                        title="Run each scenario with one click to verify PostgreSQL row locking, idempotency deduplication, local AI triage, and optimistic concurrency live"
+                        title="Run each scenario with one click to verify capacity locking, duplicate-request protection, local AI rescue triage, and concurrent dispatcher conflict prevention"
                     >
                         <InfoOutlinedIcon fontSize="small" color="action" sx={{ cursor: 'help' }} />
                     </Tooltip>
                 </Box>
                 <Typography variant="caption" color="text.secondary">
-                    Hover any button or badge for technical details
+                    Hover any control or badge for operational details
                 </Typography>
             </Box>
 
@@ -88,7 +96,7 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
                                 <Chip label="Scenario 1" size="small" variant="tonal" color="primary" />
                                 <Tooltip
                                     arrow
-                                    title="Fires 50 parallel single and bidirectional 2-truck split bookings using sorted SELECT ... FOR UPDATE locks to guarantee zero overselling and zero deadlocks"
+                                    title="Submits 50 simultaneous single-truck and reverse-ordered split bookings to prove zero overbooking and zero deadlocks under surge demand"
                                 >
                                     <InfoOutlinedIcon fontSize="small" color="action" sx={{ cursor: 'help' }} />
                                 </Tooltip>
@@ -104,7 +112,7 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
                         <Box>
                             <Tooltip
                                 arrow
-                                title="Sends 50 simultaneous POST /api/bookings calls mixing single-truck and reverse-ordered split legs"
+                                title="Dispatches 50 simultaneous pallet reservations mixing single-truck and two-truck split shipments"
                             >
                                 <span>
                                     <Button
@@ -114,7 +122,7 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
                                         color="primary"
                                         startIcon={<BoltOutlinedIcon />}
                                         onClick={onRunFlashSurge}
-                                        disabled={runningScenario !== null || activeTrucks.length < 2}
+                                        disabled={isResetting || runningScenario !== null || activeTrucks.length < 2}
                                         data-testid="btn-sim-1"
                                     >
                                         {runningScenario === 1 ? 'Firing 50 Requests...' : 'Run 50-Req Flash Surge'}
@@ -145,23 +153,23 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
                                 <Chip label="Scenario 2" size="small" variant="tonal" color="info" />
                                 <Tooltip
                                     arrow
-                                    title="Fires 20 simultaneous identical requests sharing one Idempotency-Key. PostgreSQL unique key enforces strictly once execution and caches the response for 19 replays"
+                                    title="Submits 20 simultaneous identical requests sharing one protection key so capacity is deducted strictly once and 19 duplicates receive the saved confirmation"
                                 >
                                     <InfoOutlinedIcon fontSize="small" color="action" sx={{ cursor: 'help' }} />
                                 </Tooltip>
                             </Box>
                             <Typography variant="subtitle2" fontWeight={700} color="text.primary">
-                                ERP &amp; IoT Retry Storm
+                                ERP &amp; Sensor Retry Storm
                             </Typography>
                             <Typography variant="body2" color="text.secondary">
-                                20 identical requests fired simultaneously with the same Idempotency-Key.
+                                20 identical requests fired simultaneously with the same protection key.
                             </Typography>
                         </Box>
 
                         <Box>
                             <Tooltip
                                 arrow
-                                title="Tests in-flight duplicate coalescing and X-Idempotent-Replay: true cached replay without double-booking capacity"
+                                title="Verifies duplicate-request deduplication and saved response replay with zero double-booked pallets"
                             >
                                 <span>
                                     <Button
@@ -171,7 +179,7 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
                                         color="info"
                                         startIcon={<RepeatOutlinedIcon />}
                                         onClick={onRunRetryStorm}
-                                        disabled={runningScenario !== null || activeTrucks.length === 0}
+                                        disabled={isResetting || runningScenario !== null || activeTrucks.length === 0}
                                         data-testid="btn-sim-2"
                                     >
                                         {runningScenario === 2 ? 'Firing 20 Duplicates...' : 'Run 20x Retry Storm'}
@@ -186,13 +194,13 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
                                     data-testid="sim-2-result"
                                 >
                                     <Chip
-                                        label="IDEMPOTENT REPLAY"
+                                        label="Safe Replay"
                                         size="xSmall"
                                         color="info"
                                         variant="filled"
                                         sx={{ mr: 0.75, mb: 0.25 }}
                                     />
-                                    Executed Once: <strong>{retryStormResult.executedOnce}</strong> | Idempotent
+                                    Executed Once: <strong>{retryStormResult.executedOnce}</strong> | Safe
                                     Replays: <strong>{retryStormResult.idempotentReplays}</strong> | Double-Booked:{' '}
                                     <strong>{retryStormResult.doubleBooked}</strong>
                                 </Box>
@@ -209,7 +217,7 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
                                 <Chip label="Scenario 3" size="small" variant="tonal" color="error" />
                                 <Tooltip
                                     arrow
-                                    title="Sends POST /api/iot/alerts to flag a truck as COOLING_FAILURE, filters compatible rescue trucks deterministically, and ranks rescue plans with the 100% local AI scorer"
+                                    title="Simulates a mid-route refrigeration failure on the selected truck, filters compatible nearby trucks within the spoilage window, and ranks rescue plans locally"
                                 >
                                     <InfoOutlinedIcon fontSize="small" color="action" sx={{ cursor: 'help' }} />
                                 </Tooltip>
@@ -244,7 +252,7 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
                         <Box>
                             <Tooltip
                                 arrow
-                                title="Triggers an IoT COOLING_FAILURE webhook for the selected truck and populates ranked rescue plans in the triage panel"
+                                title="Reports a live cooling failure for the selected truck and populates ranked rescue plans in the emergency triage panel"
                             >
                                 <span>
                                     <Button
@@ -254,7 +262,7 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
                                         color="error"
                                         startIcon={<WarningAmberOutlinedIcon />}
                                         onClick={onTriggerCoolingFailure}
-                                        disabled={runningScenario !== null || !selectedFailureTruckId}
+                                        disabled={isResetting || runningScenario !== null || !selectedFailureTruckId}
                                         data-testid="btn-sim-3"
                                     >
                                         {runningScenario === 3 ? 'Triggering Alert...' : 'Trigger Cooling Failure'}
@@ -268,7 +276,7 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
                                     sx={{ mt: 1.25 }}
                                     data-testid="sim-3-result"
                                 >
-                                    {coolingFailureResult}
+                                    {sanitizeMessageText(coolingFailureResult)}
                                 </Box>
                             )}
                         </Box>
@@ -283,7 +291,7 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
                                 <Chip label="Scenario 4" size="small" variant="tonal" color="warning" />
                                 <Tooltip
                                     arrow
-                                    title="Fires two competing POST /api/incidents/:id/approve calls with the same expectedVersion simultaneously. Optimistic concurrency guarantees exactly one 200 OK winner and one 409 Conflict loser"
+                                    title="Submits two competing rescue plan approvals against the same incident revision simultaneously so exactly one succeeds and the second is safely blocked"
                                 >
                                     <InfoOutlinedIcon fontSize="small" color="action" sx={{ cursor: 'help' }} />
                                 </Tooltip>
@@ -292,7 +300,7 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
                                 Dispatcher Override Race
                             </Typography>
                             <Typography variant="body2" color="text.secondary">
-                                Competing approvals (Alpha vs Beta) fired at the exact same millisecond.
+                                Competing approvals (Alpha vs Beta) submitted at the exact same instant.
                             </Typography>
                         </Box>
 
@@ -301,8 +309,8 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
                                 arrow
                                 title={
                                     canRunRace
-                                        ? `Race two competing plans on incident v${openIncident!.version} using optimistic version locking`
-                                        : 'Trigger Scenario 3 first so an OPEN cooling incident with 2+ rescue plans is active'
+                                        ? `Race two competing rescue approvals on Incident Rev ${openIncident!.version} using revision locking`
+                                        : 'Trigger Scenario 3 first so an open cooling emergency with at least two proposed plans is active'
                                 }
                             >
                                 <span>
@@ -313,13 +321,13 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
                                         color="warning"
                                         startIcon={<CompareArrowsOutlinedIcon />}
                                         onClick={onRunOverrideRace}
-                                        disabled={runningScenario !== null || !canRunRace}
+                                        disabled={isResetting || runningScenario !== null || !canRunRace}
                                         data-testid="btn-sim-4"
                                     >
                                         {runningScenario === 4
                                             ? 'Racing Approvals...'
                                             : canRunRace
-                                              ? `Race Approval (v${openIncident!.version})`
+                                              ? `Run Approval Race (Rev ${openIncident!.version})`
                                               : 'Open Incident First (Sim 3)'}
                                     </Button>
                                 </span>
@@ -331,9 +339,10 @@ export const ChaosSimulatorBar: React.FC<ChaosSimulatorBarProps> = ({
                                     sx={{ mt: 1.25 }}
                                     data-testid="sim-4-result"
                                 >
-                                    Winner: <strong>{overrideRaceResult.winnerStatus} OK</strong> (
-                                    {overrideRaceResult.versionTransition}) | Loser:{' '}
-                                    <strong>{overrideRaceResult.loserStatus} Conflict</strong> (Rejected)
+                                    Approved: <strong>{formatActorLabel(overrideRaceResult.winnerDispatcher)}</strong> (
+                                    {sanitizeMessageText(overrideRaceResult.versionTransition)}) | Blocked:{' '}
+                                    <strong>{formatActorLabel(overrideRaceResult.loserDispatcher)}</strong> (Conflict
+                                    Rejected)
                                 </Box>
                             )}
                         </Box>

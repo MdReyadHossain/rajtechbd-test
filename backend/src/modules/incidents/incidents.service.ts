@@ -326,6 +326,34 @@ export class IncidentsService {
                     );
                 }
 
+                // Re-verify spoilage window has not expired before committing rescue transfer
+                if (
+                    updatedIncident.createdAt instanceof Date &&
+                    !Number.isNaN(updatedIncident.createdAt.getTime()) &&
+                    typeof updatedIncident.remainingSpoilageMinutes === 'number'
+                ) {
+                    const elapsedMinutes = Math.max(
+                        0,
+                        (Date.now() - updatedIncident.createdAt.getTime()) / 60_000,
+                    );
+                    const remainingNow =
+                        updatedIncident.remainingSpoilageMinutes - elapsedMinutes;
+
+                    if (remainingNow <= 0 || chosenPlan.etaMinutes >= remainingNow) {
+                        throw new Stage3CommitGuardError(
+                            'RESCUE_SPOILAGE_WINDOW_EXPIRED',
+                            `Spoilage window exceeded: rescue ETA (${chosenPlan.etaMinutes} min) exceeds remaining safe window (${Math.max(0, Math.floor(remainingNow))} min)`,
+                            {
+                                etaMinutes: chosenPlan.etaMinutes,
+                                remainingMinutesNow: Math.max(
+                                    0,
+                                    Math.round(remainingNow * 10) / 10,
+                                ),
+                            },
+                        );
+                    }
+                }
+
                 // Step 3 (Stage 3 Deterministic Commit Guard):
                 // Lock distressed truck + all rescue trucks in ascending UUID order (deadlock-free)
                 const rescueTruckIds = chosenPlan.allocationsJson.map((leg) => leg.truckId);
@@ -368,9 +396,15 @@ export class IncidentsService {
                     }
 
                     if (rescueTruck.status !== TruckStatus.ACTIVE) {
+                        const statusLabel =
+                            rescueTruck.status === TruckStatus.COOLING_FAILURE
+                                ? 'Cooling Failure'
+                                : rescueTruck.status === TruckStatus.RESCUE_IN_PROGRESS
+                                  ? 'Rescue in Progress'
+                                  : 'Out of Service';
                         throw new Stage3CommitGuardError(
                             'RESCUE_TRUCK_NOT_ACTIVE',
-                            `Rescue truck ${rescueTruck.code} is no longer ACTIVE (status: ${rescueTruck.status})`,
+                            `Rescue truck ${rescueTruck.code} is no longer active (status: ${statusLabel})`,
                             {
                                 rescueTruckId: rescueTruck.id,
                                 truckCode: rescueTruck.code,
@@ -536,7 +570,7 @@ export class IncidentsService {
             return {
                 status: true,
                 code: HttpStatus.OK,
-                message: `Rescue plan approved by ${dto.dispatcherName} (v${committed.previousVersion} -> v${committed.newVersion})`,
+                message: `Rescue plan approved by ${dto.dispatcherName} (Rev ${committed.previousVersion} → ${committed.newVersion})`,
                 previousVersion: committed.previousVersion,
                 newVersion: committed.newVersion,
                 dispatcherName: dto.dispatcherName,
@@ -571,8 +605,10 @@ export class IncidentsService {
                     },
                 });
 
+                const statusText =
+                    latest.status === IncidentStatus.RESOLVED ? 'Resolved' : 'Open';
                 throw new ConflictException({
-                    message: `Conflict: incident already updated (v${latest.version}, status: ${latest.status}, approvedBy: ${latest.approvedBy ?? 'unknown'})`,
+                    message: `Conflict: incident was already updated by ${latest.approvedBy ?? 'another dispatcher'} (Rev ${latest.version}, status: ${statusText})`,
                     reasonCode: 'OPTIMISTIC_LOCK_CONFLICT',
                     expectedVersion: dto.expectedVersion,
                     currentVersion: latest.version,

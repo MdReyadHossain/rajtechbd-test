@@ -154,7 +154,7 @@ function App() {
                 truckId: target.id,
                 truckCode: target.code,
                 currentTempC: spikeTemp,
-                actor: `IOT-SENSOR-${target.code}`,
+                actor: `Telemetry Sensor (${target.code})`,
             }),
         );
     };
@@ -207,6 +207,7 @@ function App() {
                         selectedFailureTruckId={selectedFailureTruckId}
                         onSelectFailureTruckId={setSelectedFailureTruckId}
                         runningScenario={runningScenario}
+                        isResetting={isResetting}
                         flashSurgeResult={flashSurgeResult}
                         retryStormResult={retryStormResult}
                         coolingFailureResult={coolingFailureResult}

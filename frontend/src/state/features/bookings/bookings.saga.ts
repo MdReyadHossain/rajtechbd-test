@@ -2,6 +2,10 @@ import { PayloadAction } from '@reduxjs/toolkit';
 import { takeLatest } from 'redux-saga/effects';
 import { all, call, put } from 'typed-redux-saga';
 import BookingsService from '../../../services/bookings.service';
+import {
+    formatReasonBadge,
+    sanitizeMessageText,
+} from '../../../utils/uiFormatters';
 import { getAuditLogList } from '../audit/audit.slice';
 import { getTruckList } from '../fleet/fleet.slice';
 import {
@@ -25,32 +29,37 @@ function* createBookingSaga(action: PayloadAction<ICreateBookingActionPayload>) 
             if (res.isIdempotentReplay) {
                 yield* put(
                     showInfoSnackbar({
-                        title: 'Idempotent Booking Replayed',
-                        message: res.data.message,
-                        badge: 'IDEMPOTENT REPLAY',
+                        title: 'Duplicate Request Replayed',
+                        message: sanitizeMessageText(res.data.message),
+                        badge: 'Safe Replay',
                     }),
                 );
             } else {
                 yield* put(
                     showSuccessSnackbar({
                         title: 'Booking Confirmed',
-                        message: res.data.message,
-                        badge: '201 CREATED',
+                        message: sanitizeMessageText(res.data.message),
+                        badge: 'Confirmed',
                     }),
                 );
             }
         } else {
+            const cleanMessage = sanitizeMessageText(
+                res.data?.message || 'Booking could not be completed',
+            );
             yield* put(
                 createBookingFailed({
                     result: res,
-                    message: res.data?.message || `Booking rejected (HTTP ${res.status})`,
+                    message: cleanMessage,
                 }),
             );
             yield* put(
                 showErrorSnackbar({
-                    title: `Booking Rejected (HTTP ${res.status})`,
-                    message: res.data?.message || 'Booking could not be completed',
-                    badge: res.data?.rolledBack ? 'ATOMIC ROLLBACK' : res.data?.reasonCode,
+                    title: 'Booking Rejected',
+                    message: cleanMessage,
+                    badge: res.data?.rolledBack
+                        ? 'Atomic Rollback'
+                        : formatReasonBadge(res.data?.reasonCode),
                 }),
             );
         }

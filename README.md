@@ -50,7 +50,7 @@ This monorepo delivers a production-grade TypeScript prototype proving distribut
 - **Deterministic-First Local AI Rescue Planner (`src/modules/incidents/rescue-plans/`):**
   - **Stage 1 (Deterministic Safety Filter):** Strictly filters candidates by exact `temp_zone` match, `ACTIVE` status, verified spare pallets, and Haversine-computed `etaMinutes < remainingSpoilageMinutes`.
   - **Stage 2 (100% Local AI Weighted Scorer):** Zero external API calls or paid keys. Ranks feasible single-truck and 2-truck split rescue plans using weighted criteria (**Spoilage Margin 45%**, **Single-Truck Bonus 25%**, **Hub Alignment 20%**, **Capacity Fit 10%**) and generates structured comparative dispatch justifications.
-  - **Stage 3 (Transactional Commit Guard + Optimistic Concurrency):** Approvals execute `UPDATE cooling_incidents SET status = 'RESOLVED', version = version + 1 WHERE id = :id AND version = :expectedVersion AND status = 'OPEN'` alongside `SELECT ... FOR UPDATE` on rescue trucks. Losing concurrent dispatchers receive `409 Conflict` with latest state.
+  - **Stage 3 (Transactional Commit Guard + Optimistic Concurrency):** Approvals execute `UPDATE cooling_incidents SET status = 'RESCUE_DISPATCHED', version = version + 1 WHERE id = :id AND version = :expectedVersion AND status = 'OPEN'` alongside `SELECT ... FOR UPDATE` and spoilage-window re-verification on rescue trucks. Losing concurrent dispatchers receive `409 Conflict` with latest state.
 - **Append-Only Immutable Audit Trail (`src/modules/audit/`):**
   - Writes conflict and rollback logs via an independent `QueryRunner` (`insertIndependent`) so failed/rejected transactions still leave permanent audit records (`BOOKING_REJECTED`, `SPLIT_ROLLBACK`, `IDEMPOTENT_REPLAY`, `OVERRIDE_CONFLICT_REJECTED`, etc.).
 - **Real-Time Server-Sent Events (`src/modules/events/`):**
@@ -74,7 +74,7 @@ This monorepo delivers a production-grade TypeScript prototype proving distribut
 | `POST /api/iot/alerts` | Ingest mid-route IoT cooling failure webhook & generate rescue plans | `Idempotency-Key` + partial unique active-incident index + Local AI Planner |
 | `GET /api/incidents` | List open/resolved cooling incidents with ranked rescue plans | Joined plans + deterministic safety flags |
 | `POST /api/incidents/:id/approve` | Approve & commit a rescue transfer plan | Optimistic lock (`expectedVersion`) + Stage 3 `SELECT ... FOR UPDATE` |
-| `GET /api/audit-logs` | Filterable, append-only operational audit trail | Supports `action`, `actor`, `outcome`, `limit` filters |
+| `GET /api/audit-logs` | Filterable, append-only operational audit trail | Supports `eventType`, `entityType`, `limit` filters |
 | `GET /api/events/stream` | Real-time Server-Sent Events stream | NestJS `@Sse()` + Nginx `proxy_buffering off;` |
 | `POST /api/admin/reset` | Truncate & re-seed initial hubs, trucks, and shipments | Transactional clean-slate reset + `SYSTEM_RESET` SSE broadcast |
 
@@ -95,35 +95,39 @@ Open `http://localhost:5173` immediately after `docker compose up --build`. Conf
 
 3. **Simulator 3 — Mid-Route Cooling Failure & Local AI Rescue Planner (`Trigger Cooling Failure`):**
    - Triggers an IoT cooling failure alert on an active carrying truck (e.g., `TRK-FRZ-01`, 6 frozen pallets at risk).
-   - **Verified Result:** Truck flips to `COOLING_FAILURE` in real time via SSE. The **Emergency Triage & Local AI Rescue Planner** panel populates ranked single/split rescue plans, each displaying deterministic proof chips (`Temp Match`, `ETA < Spoilage`, `Capacity Verified`) and local AI weighted scoring rationale.
+   - **Verified Result:** Truck flips to `Cooling Failure` in real time via SSE. The **Emergency Triage & Local AI Rescue Planner** panel populates ranked single/split rescue plans, each displaying deterministic proof chips (`Temperature Match`, `Capacity Verified`, `Arrives Before Spoilage`) and local AI weighted scoring rationale.
 
-4. **Simulator 4 — Simultaneous Dispatcher Override Race (`Race Approval (v1)`):**
-   - Fires two competing approvals (`Dispatcher-Alpha` vs. `Dispatcher-Beta`) against the open incident's current `expectedVersion` (`v1`) at the exact same millisecond.
-   - **Verified Result:** Result ribbon displays `Winner: 200 OK (v1 -> v2) | Loser: 409 Conflict (Rejected)`. Exactly one rescue transfer commits (`RESCUE_APPROVED` in audit trail / `INCIDENT_RESOLVED` via SSE), rescue truck pallets decrement once, and both the winning approval and `OVERRIDE_CONFLICT_REJECTED` conflict are recorded permanently in the Audit Trail.
+4. **Simulator 4 — Simultaneous Dispatcher Override Race (`Run Approval Race (Rev 1)`):**
+   - Fires two competing approvals (`Dispatcher Alpha` vs. `Dispatcher Beta`) against the open incident's current revision (`Rev 1`) at the exact same millisecond.
+   - **Verified Result:** Result ribbon displays `Approved: Dispatcher Alpha (Rev 1 → 2) | Blocked: Dispatcher Beta (Conflict Rejected)`. Exactly one rescue transfer commits (`Rescue Plan Approved` in the Audit Trail), rescue truck pallets decrement once, and both the winning approval and `Competing Approval Rejected` conflict are recorded permanently in the Audit Trail.
 
 5. **Manual Single / Split Booking Drawer (`Manual Split-Booking`):**
-   - Click **`Manual Split-Booking`** to open the `DrawerWithHeader` booking form, configure single-truck or split-truck legs, supply or regenerate an `Idempotency-Key`, and click **`Confirm Atomic Booking`** to observe instant capacity deduction and live SSE updates.
+   - Click **`Manual Split-Booking`** to open the `DrawerWithHeader` booking form, configure single-truck or split-truck legs, supply or reuse a **Request Protection Key**, and click **`Confirm Atomic Booking`** to observe instant capacity deduction or safe duplicate replay.
 
 6. **Filterable Immutable Audit Trail:**
-   - Filter the bottom audit table by event type chips (`ALL`, `BOOKING_CONFIRMED`, `SPLIT_ROLLBACK`, `BOOKING_REJECTED`, `IDEMPOTENT_REPLAY`, `INCIDENT_OPENED`, `RESCUE_APPROVED`, `OVERRIDE_CONFLICT_REJECTED`).
+   - Filter the bottom audit table by human-readable event chips (`All Events`, `Booking Confirmed`, `Split Booking Rolled Back`, `Booking Rejected`, `Duplicate Request Replayed`, `Cooling Incident Opened`, `Rescue Plan Approved`, `Competing Approval Rejected`).
 
 ---
 
 ## Automated Verification Commands
 
-Run directly against the running Docker PostgreSQL instance (`localhost:5433`):
+Run unit, integration, and end-to-end tests across both **Backend** and **Frontend** (with Docker Compose running on `localhost:5173` and PostgreSQL on `localhost:5433`):
 
 ```bash
-# Backend build + unit tests + live PostgreSQL concurrency & race-condition E2E suites
+# 1. Backend: Build + Unit Tests + PostgreSQL Integration Tests + Concurrency/Race E2E Suites
 cd backend
 npm run build
-npm test
+npm run test:unit
+DB_HOST=127.0.0.1 DB_PORT=5433 npm run test:integration
 DB_HOST=127.0.0.1 DB_PORT=5433 npm run test:e2e
 
-# Frontend strict TypeScript check + ESLint (0 warnings) + production Vite build
+# 2. Frontend: Strict Typecheck + ESLint + Unit Tests + Redux-Saga Integration Tests + Live Browser E2E
 cd ../frontend
 npx tsc --noEmit
 npm run lint
+npm run test:unit
+npm run test:integration
+npm run test:e2e
 npm run build
 ```
 

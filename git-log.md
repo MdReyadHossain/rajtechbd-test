@@ -4443,6 +4443,862 @@ git status -sb
 
 ### Agent Final Response Summary
 
-I fixed the audit event type assertion (`RESCUE_APPROVED`) in the E2E script and aligned [README.md](file:///d:/My%20Work/rajtech-task/README.md) with the exact audit event names. The full clean-room Docker rebuild and verification pipeline is running now.
+**Milestone 6 (Clean-Room Docker Verification & Submission Prep)** is complete and verified.
+
+### 1. What Was Implemented
+- **Submission Documentation ([README.md](file:///d:/My%20Work/rajtech-task/README.md)):** Placed the single-command Docker build & run instruction (`docker compose up --build` and clean-volume variant `docker compose down -v && docker compose up --build`) at the very top, documented the AI coding agent used (**Google Antigravity**), summarized the backend concurrency/idempotency/local-AI/SSE and frontend Material UI (`convertupleads-theme`) + Redux-Saga architecture, listed all REST/SSE endpoints, and provided a step-by-step walkthrough for all 4 Chaos Simulators, Manual Split-Booking Drawer, and Immutable Audit Trail.
+- **Unmodified AI Coding Agent Log ([git-log.md](file:///d:/My%20Work/rajtech-task/git-log.md)):** Exported verbatim from the Antigravity session transcript (15 turns, 4,448 lines, 0 credential hits) containing all original, unmodified user prompts, executed shell commands, and modified file records.
+- **Checklist & Local Git Commit ([06_plan.md](file:///d:/My%20Work/rajtech-task/docs/06_plan.md)):** Checked off all 3 Milestone 6 items (`- [x]`) and committed `README.md`, `git-log.md`, and `docs/06_plan.md` locally (`f465b43`, working tree clean, not pushed).
+
+---
+
+### 2. Exact Test & Build Outputs
+| Check | Command / Target | Result |
+| --- | --- | --- |
+| **Clean-Room Docker Rebuild** | `docker compose down -v && docker compose up --build -d` | **PASS** — `InitialColdchainSchema1766320000000` applied automatically; seeded `4 hubs, 8 trucks, 3 shipments, 3 allocations, 1 auditLog`; `GET /api/health` → `200 OK`; `GET /swagger/index.html` → `200 OK` |
+| **Live Clean-Room UI E2E** | Headless Edge CDP against `http://127.0.0.1:5173/` | **PASS** — `Connected (Live)` SSE, 8 trucks, `gradients: 0`, `jsExceptions: []`, `consoleErrors: []` |
+| **Backend Build** | `cd backend && npm run build` | **PASS** (0 TypeScript errors) |
+| **Backend Unit Tests** | `cd backend && npm test` | **PASS** (`8 passed, 8 total` suites; `22 passed, 22 total` tests) |
+| **Backend Live Postgres E2E** | `DB_HOST=127.0.0.1 DB_PORT=5433 npm run test:e2e` | **PASS** (`2 passed, 2 total` suites; `7 passed, 7 total` tests — `bookings-concurrency` + `incidents-rescue-race`) |
+| **Frontend Typecheck** | `cd frontend && npx tsc --noEmit` | **PASS** (0 errors) |
+| **Frontend Lint** | `cd frontend && npm run lint` | **PASS** (`--max-warnings 0`) |
+| **Frontend Build** | `cd frontend && npm run build` | **PASS** (`dist/assets/index-*.js` built cleanly) |
+| **Final Clean Reset** | `POST http://127.0.0.1:5173/api/admin/reset` | **PASS** (`4 hubs, 8 trucks, 3 shipments` restored) |
+
+---
+
+### 3. End-to-End Clean-Room Edge Cases Verified
+- **Scenario 1 (Flash-Surge & Split-Booking):** `Confirmed: 4 | Atomic Rollbacks: 46 | Oversold: 0` immediately after fresh container boot.
+- **Scenario 2 (20x ERP & IoT Retry Storm):** `IDEMPOTENT REPLAY Executed Once: 1 | Idempotent Replays: 19 | Double-Booked: 0`.
+- **Scenario 3 (Mid-Route Cooling Failure & Local AI Rescue Planner):** `TRK-CHL-01 flagged COOLING_FAILURE (14.6°C) → 2 ranked AI rescue plan(s) ready` with deterministic proof badges (`Temp Match`, `ETA < Spoilage`, `Capacity Verified`).
+- **Scenario 4 (Simultaneous Dispatcher Override Race):** `Winner: 200 OK (v1 -> v2) | Loser: 409 Conflict (Rejected)`, with both `RESCUE_APPROVED` and `OVERRIDE_CONFLICT_REJECTED` verified live in the Immutable Audit Trail alongside `IDEMPOTENT_REPLAY`.
+- **Manual Split-Booking Drawer:** Opened `Manual Split-Booking`, submitted `Confirm Atomic Booking`, and confirmed `HTTP 201` with live SSE update.
+- **Clean Repo & Security Check:** Zero authentication, zero external paid API keys, zero `.env` or secret leaks in `git-log.md` or git history.
+
+---
+
+### 4. Next Milestone
+All **6 of 6 milestones** in [06_plan.md](file:///d:/My%20Work/rajtech-task/docs/06_plan.md) are complete. The repository is cleanly committed locally (`master` is 2 commits ahead of `origin/master`) and ready for you to `git push` whenever you want to submit.
+
+---
+
+## Turn 16 — User Prompt (2026-12-22T13:58:38Z)
+
+````markdown
+All milestones in `06_plan.md` are marked complete. Now perform a full end-to-end submission audit:
+
+1. Clean-Slate Docker Test: Run `docker compose down -v && docker compose up --build` and verify that PostgreSQL, automatic TypeORM migrations, seed data, NestJS backend, and the React/Vite Operations Console all boot cleanly with zero manual steps.
+2. Core Scenario Verification: Run the full automated test suite and verify all 4 core scenarios pass end-to-end (flash-surge concurrency & atomic split rollback, duplicate ERP/IoT retry storm idempotency, mid-route cooling failure deterministic + local AI rescue, and simultaneous dispatcher override conflict + immutable audit log).
+3. Cleanliness Audit: Confirm zero auth/login code, zero Cloudinary remnants, zero hardcoded secrets, and zero paid API key requirements exist anywhere in the repo.
+4. Finalize `README.md`: Ensure the exact single Docker build & run command is placed right at the very top of `README.md`, list the AI coding agent(s) used, and briefly document how to test all 4 scenarios in the Operations Console.
+
+Report any failures and fix them before finishing.
+````
+
+### Executed Shell Commands
+
+- `2026-12-22T13:58:39Z` — **Scan repository for auth, Cloudinary, and secrets**
+```powershell
+$ErrorActionPreference = 'Continue'
+Write-Host "=== 1. Check tracked git files for .env or junk ==="
+git ls-files | Select-String -Pattern "\.env($|\.)|node_modules|dist/|\.zip$|\.log$|cloudinary|auth|jwt|login|passport|bcrypt"
+
+Write-Host "=== 2. Scan backend & frontend source + configs for auth / Cloudinary / paid AI / secrets ==="
+$files = git ls-files backend frontend docker-compose.yml | Where-Object { $_ -notmatch '\.md$' }
+$patterns = @(
+  'cloudinary',
+  'CLOUDINARY',
+  'jsonwebtoken',
+  'passport',
+  'bcrypt',
+  'AuthGuard',
+  'JwtModule',
+  'JwtService',
+  'addBearerAuth',
+  'Bearer ',
+  'Authorization',
+  'OPENAI_API_KEY',
+  'ANTHROPIC_API_KEY',
+  'GEMINI_API_KEY',
+  'GOOGLE_API_KEY',
+  'api\.openai\.com',
+  'api\.anthropic\.com',
+  'generativelanguage\.googleapis\.com',
+  'AVNS_',
+  'aivencloud',
+  'BEGIN PRIVATE KEY',
+  'password\s*[:=]\s*["''][^"'']{8,}["'']',
+  'signup|sign-up|login|log-in|/auth/'
+)
+foreach ($p in $patterns) {
+  $hits = $files | ForEach-Object { Select-String -Path $_ -Pattern $p -CaseSensitive:$false }
+  if ($hits) {
+    Write-Host "--- HIT for pattern [$p] ---"
+    $hits | ForEach-Object { Write-Host "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }
+  }
+}
+
+Write-Host "=== 3. Verify git check-ignore on local .env files ==="
+git check-ignore -v backend/.env frontend/.env
+
+```
+- `2026-12-22T13:59:28Z` — **Run full end-to-end submission audit**
+```powershell
+$ErrorActionPreference = 'Continue'
+Write-Host "=== 1. Clean-Slate Docker Tear-Down & Rebuild ==="
+docker compose down -v
+if ($LASTEXITCODE -ne 0) { Write-Error "docker compose down -v failed"; exit 1 }
+docker compose up --build -d
+if ($LASTEXITCODE -ne 0) { Write-Error "docker compose up --build -d failed"; exit 1 }
+
+Write-Host "=== 2. Verify All 3 Containers Healthy + Migrations + Seed ==="
+$healthy = $false
+for ($i = 0; $i -lt 30; $i++) {
+  Start-Sleep -Seconds 2
+  try {
+    $h = Invoke-RestMethod -Uri "http://127.0.0.1:5173/api/health" -TimeoutSec 3 -ErrorAction Stop
+    if ($h.status -eq "ok" -and $h.database -eq "connected") { $healthy = $true; break }
+  } catch {}
+}
+if (-not $healthy) {
+  docker compose ps
+  docker compose logs --tail=60
+  Write-Error "Clean-slate Docker stack failed health check"
+  exit 1
+}
+
+docker compose ps
+docker compose logs backend | Select-String -Pattern "Migration|Seed|seeded|Nest application successfully started"
+$healthResp = Invoke-WebRequest -Uri "http://127.0.0.1:5173/api/health" -UseBasicParsing
+$swaggerResp = Invoke-WebRequest -Uri "http://127.0.0.1:3000/swagger/index.html" -UseBasicParsing
+$trucksResp = Invoke-RestMethod -Uri "http://127.0.0.1:5173/api/trucks"
+Write-Host "Health:" $healthResp.StatusCode $healthResp.Content
+Write-Host "Swagger:" $swaggerResp.StatusCode
+Write-Host "Initial Seeded Trucks:" $trucksResp.Count
+
+Write-Host "=== 3. Live Clean-Slate UI E2E (All 4 Core Scenarios + Manual Drawer + Audit + SSE) ==="
+node "C:\Users\Reyad\.gemini\antigravity\brain\6c9af48e-2d5f-47ef-8853-d5187b4362d0\scratch\verify_clean_room_ui.mjs"
+if ($LASTEXITCODE -ne 0) { Write-Error "Live UI E2E failed"; exit 1 }
+
+Write-Host "=== 4. Full Automated Backend Test Suite (Build + Unit + Live Postgres Concurrency/Race E2E) ==="
+Push-Location "d:\My Work\rajtech-task\backend"
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend build failed"; exit 1 }
+npm test
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend unit tests failed"; exit 1 }
+$env:DB_HOST = "127.0.0.1"
+$env:DB_PORT = "5433"
+npm run test:e2e
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend E2E tests failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 5. Frontend TypeScript + ESLint + Production Build ==="
+Push-Location "d:\My Work\rajtech-task\frontend"
+npx tsc --noEmit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend tsc failed"; exit 1 }
+npm run lint
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend lint failed"; exit 1 }
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend build failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 6. Final Reset & Git Clean Check ==="
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5173/api/admin/reset" | ConvertTo-Json -Compress
+git status -sb
+Write-Host "END-TO-END SUBMISSION AUDIT PASSED!"
+
+```
+
+### Agent Final Response Summary
+
+The full end-to-end submission audit **passed with zero failures**.
+
+### 1. Clean-Slate Docker Test (`docker compose down -v && docker compose up --build`)
+- **Result:** **PASS** — Wiped `postgres_data`, rebuilt backend & frontend images cleanly, and booted all 3 containers (`coldchain-postgres`, `coldchain-backend`, `coldchain-frontend`) with zero manual setup.
+- **Automatic Migrations & Seed:**
+  - `Migration InitialColdchainSchema1766320000000 has been executed successfully.`
+  - `[Seed] Completed: {"seeded":true,"hubs":4,"trucks":8,"shipments":3,"allocations":3,"auditLogs":1}`
+- **Live Endpoints Verified Immediately After Boot:**
+  - `GET http://127.0.0.1:5173/api/health` → `200 OK` (`{"status":"ok","service":"coldchain-backend","database":"connected"}`)
+  - `GET http://127.0.0.1:3000/swagger/index.html` → `200 OK`
+  - `GET http://127.0.0.1:5173/api/trucks` → `8` seeded refrigerated trucks
+
+### 2. Core Scenario & Automated Test Verification
+- **Live Operations Console E2E (Headless Edge CDP against `http://127.0.0.1:5173/`):** **PASS**
+  - Initial render: `Connected (Live)` SSE stream, `8` trucks rendered, `gradients: 0`, `jsExceptions: []`, `consoleErrors: []`.
+  - **Scenario 1 (Flash-Surge & Atomic Split Rollback):** `Confirmed: 4 | Atomic Rollbacks: 46 | Oversold: 0`
+  - **Scenario 2 (20x ERP/IoT Retry Storm Idempotency):** `IDEMPOTENT REPLAY Executed Once: 1 | Idempotent Replays: 19 | Double-Booked: 0`
+  - **Scenario 3 (Mid-Route Cooling Failure + Local AI Rescue Planner):** `TRK-CHL-01 flagged COOLING_FAILURE (14.6°C) → 2 ranked AI rescue plan(s) ready` with deterministic proof badges (`Temp Match`, `ETA < Spoilage`, `Capacity Verified`)
+  - **Scenario 4 (Simultaneous Dispatcher Override Race + Immutable Audit Log):** `Winner: 200 OK (v1 -> v2) | Loser: 409 Conflict (Rejected)`, with `RESCUE_APPROVED`, `OVERRIDE_CONFLICT_REJECTED`, and `IDEMPOTENT_REPLAY` verified in the Audit Trail
+  - **Manual Split-Booking Drawer:** Submitted cleanly (`HTTP 201`), followed by clean database reset (`4 hubs, 8 trucks, 3 shipments`).
+- **Backend Automated Suites:**
+  - `npm run build`: **PASS**
+  - `npm test`: **PASS** — `8 passed, 8 total` suites (`22 passed, 22 total` tests)
+  - `DB_HOST=127.0.0.1 DB_PORT=5433 npm run test:e2e`: **PASS** — `2 passed, 2 total` suites (`7 passed, 7 total` tests covering `bookings-concurrency.e2e-spec.ts` and `incidents-rescue-race.e2e-spec.ts`)
+- **Frontend Verification:**
+  - `npx tsc --noEmit`: **PASS** (0 errors)
+  - `npm run lint`: **PASS** (`--max-warnings 0`)
+  - `npm run build`: **PASS** (`vite build` succeeded cleanly)
+
+### 3. Cleanliness Audit
+- **Zero Auth / Login / JWT / RBAC:** Confirmed across [backend/package.json](file:///d:/My%20Work/rajtech-task/backend/package.json), [backend/src/main.ts](file:///d:/My%20Work/rajtech-task/backend/src/main.ts), [frontend/package.json](file:///d:/My%20Work/rajtech-task/frontend/package.json), and full repository regex scans (only hit is the negative assertion in `health.controller.spec.ts` verifying zero auth guards or Cloudinary providers).
+- **Zero Cloudinary Remnants:** Confirmed across all tracked source files, configs, and `.env.example` files.
+- **Zero Hardcoded Secrets or Paid API Keys:** Confirmed no external AI API URLs/keys (`OPENAI`, `ANTHROPIC`, `GEMINI`), no Aiven/cloud credentials, and both local `.env` files are gitignored (`backend/.gitignore`, `frontend/.gitignore`) and excluded from Docker builds (`backend/.dockerignore`, `frontend/.dockerignore`).
+- **Git Status:** Clean working tree (`master` ahead of `origin/master` by 2 commits, with [git-log.md](file:///d:/My%20Work/rajtech-task/git-log.md) committed).
+
+### 4. Finalized [README.md](file:///d:/My%20Work/rajtech-task/README.md)
+- Verified `docker compose up --build` (and `docker compose down -v && docker compose up --build`) is at the very top of [README.md](file:///d:/My%20Work/rajtech-task/README.md).
+- Verified AI coding agent disclosure (**Google Antigravity**) and link to [git-log.md](file:///d:/My%20Work/rajtech-task/git-log.md).
+- Verified complete walkthrough of all 4 Operations Console simulators, Manual Split-Booking Drawer, and Immutable Audit Trail matching the exact live UI button labels and audit event types.
+
+---
+
+## Turn 17 — User Prompt (2026-12-24T06:09:20Z)
+
+````markdown
+write all the unit, integration and e2e test for frontend and backend, where I can test through the application, analyze all the stuffs from every corner of this site. make sure anything of coding or dev text on the ui site or client site, like camel case, pascal case and other stuffs.
+````
+
+### Executed Shell Commands
+
+- `2026-12-24T06:10:04Z` — **List all backend and frontend source and test files**
+```powershell
+Get-ChildItem -Path "d:\My Work\rajtech-task\backend\src", "d:\My Work\rajtech-task\backend\test", "d:\My Work\rajtech-task\frontend\src" -Recurse -File | Select-Object -ExpandProperty FullName
+```
+- `2026-12-24T06:11:50Z` — **Install Vitest and React Testing Library in frontend**
+```powershell
+Push-Location "d:\My Work\rajtech-task\frontend"
+npm install -D --legacy-peer-deps vitest@2.1.8 jsdom@25.0.1 @testing-library/react@16.1.0 @testing-library/jest-dom@6.6.3 @testing-library/user-event@14.5.2
+$code = $LASTEXITCODE
+Pop-Location
+exit $code
+```
+- `2026-12-24T06:21:44Z` — **Run frontend and backend unit, integration, and build checks**
+```powershell
+$ErrorActionPreference = 'Continue'
+Write-Host "=== 1. Frontend Typecheck, Lint, Unit Tests, Integration Tests, Production Build ==="
+Push-Location "d:\My Work\rajtech-task\frontend"
+npx tsc --noEmit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend tsc failed"; exit 1 }
+npm run lint
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend lint failed"; exit 1 }
+npm run test:unit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend unit tests failed"; exit 1 }
+npm run test:integration
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend integration tests failed"; exit 1 }
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend build failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 2. Backend Build & Unit Tests ==="
+Push-Location "d:\My Work\rajtech-task\backend"
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend build failed"; exit 1 }
+npm run test:unit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend unit tests failed"; exit 1 }
+Pop-Location
+Write-Host "LOCAL UNIT + INTEGRATION + BUILD CHECKS PASSED!"
+
+```
+- `2026-12-24T06:22:18Z` — **Install @testing-library/dom and run unit/integration checks**
+```powershell
+$ErrorActionPreference = 'Continue'
+Push-Location "d:\My Work\rajtech-task\frontend"
+npm install -D --legacy-peer-deps @testing-library/dom@10.4.0
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "npm install @testing-library/dom failed"; exit 1 }
+
+Write-Host "=== 1. Frontend Typecheck, Lint, Unit Tests, Integration Tests, Production Build ==="
+npx tsc --noEmit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend tsc failed"; exit 1 }
+npm run lint
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend lint failed"; exit 1 }
+npm run test:unit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend unit tests failed"; exit 1 }
+npm run test:integration
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend integration tests failed"; exit 1 }
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend build failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 2. Backend Build & Unit Tests ==="
+Push-Location "d:\My Work\rajtech-task\backend"
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend build failed"; exit 1 }
+npm run test:unit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend unit tests failed"; exit 1 }
+Pop-Location
+Write-Host "LOCAL UNIT + INTEGRATION + BUILD CHECKS PASSED!"
+
+```
+- `2026-12-24T06:23:01Z` — **Run frontend and backend unit, integration, and build suites**
+```powershell
+$ErrorActionPreference = 'Continue'
+Write-Host "=== 1. Frontend Unit Tests, Integration Tests, Production Build ==="
+Push-Location "d:\My Work\rajtech-task\frontend"
+npm run test:unit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend unit tests failed"; exit 1 }
+npm run test:integration
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend integration tests failed"; exit 1 }
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend build failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 2. Backend Build & Unit Tests ==="
+Push-Location "d:\My Work\rajtech-task\backend"
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend build failed"; exit 1 }
+npm run test:unit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend unit tests failed"; exit 1 }
+Pop-Location
+Write-Host "LOCAL UNIT + INTEGRATION + BUILD CHECKS PASSED!"
+
+```
+- `2026-12-24T06:23:32Z` — **Run frontend and backend unit, integration, and build suites**
+```powershell
+$ErrorActionPreference = 'Continue'
+Write-Host "=== 1. Frontend Typecheck, Lint, Unit Tests, Integration Tests, Production Build ==="
+Push-Location "d:\My Work\rajtech-task\frontend"
+npx tsc --noEmit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend tsc failed"; exit 1 }
+npm run lint
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend lint failed"; exit 1 }
+npm run test:unit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend unit tests failed"; exit 1 }
+npm run test:integration
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend integration tests failed"; exit 1 }
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend build failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 2. Backend Build & Unit Tests ==="
+Push-Location "d:\My Work\rajtech-task\backend"
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend build failed"; exit 1 }
+npm run test:unit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend unit tests failed"; exit 1 }
+Pop-Location
+Write-Host "LOCAL UNIT + INTEGRATION + BUILD CHECKS PASSED!"
+
+```
+- `2026-12-24T06:25:22Z` — **Run full backend and frontend unit, integration, and E2E suites**
+```powershell
+$ErrorActionPreference = 'Continue'
+
+Write-Host "=== 1. Backend Build & All Unit Tests ==="
+Push-Location "d:\My Work\rajtech-task\backend"
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend build failed"; exit 1 }
+npm run test:unit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend unit tests failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 2. Ensure Docker Engine & Clean-Slate Rebuild ==="
+docker info > $null 2>&1
+if ($LASTEXITCODE -ne 0) {
+  Write-Host "Starting Docker Desktop..."
+  docker desktop start
+  $ready = $false
+  for ($i = 0; $i -lt 35; $i++) {
+    Start-Sleep -Seconds 3
+    docker info > $null 2>&1
+    if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+  }
+  if (-not $ready) { Write-Error "Docker engine failed to start"; exit 1 }
+}
+
+docker compose down -v
+if ($LASTEXITCODE -ne 0) { Write-Error "docker compose down -v failed"; exit 1 }
+docker compose up --build -d
+if ($LASTEXITCODE -ne 0) { Write-Error "docker compose up --build -d failed"; exit 1 }
+
+$healthy = $false
+for ($i = 0; $i -lt 35; $i++) {
+  Start-Sleep -Seconds 2
+  try {
+    $h = Invoke-RestMethod -Uri "http://127.0.0.1:5173/api/health" -TimeoutSec 3 -ErrorAction Stop
+    if ($h.status -eq "ok") { $healthy = $true; break }
+  } catch {}
+}
+if (-not $healthy) {
+  docker compose ps
+  docker compose logs --tail=60
+  Write-Error "Docker stack failed healthcheck"
+  exit 1
+}
+docker compose ps
+
+Write-Host "=== 3. Backend PostgreSQL Integration & E2E Suites ==="
+Push-Location "d:\My Work\rajtech-task\backend"
+$env:DB_HOST = "127.0.0.1"
+$env:DB_PORT = "5433"
+npm run test:integration
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend integration tests failed"; exit 1 }
+npm run test:e2e
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend E2E tests failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 4. Frontend Unit, Integration, and Live Browser E2E Suites ==="
+Push-Location "d:\My Work\rajtech-task\frontend"
+npm test
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend vitest failed"; exit 1 }
+npm run test:e2e
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend live browser E2E failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 5. Final Clean Seed Reset ==="
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5173/api/admin/reset" | ConvertTo-Json -Compress
+Write-Host "ALL BACKEND & FRONTEND UNIT, INTEGRATION, AND E2E SUITES PASSED!"
+
+```
+- `2026-12-24T06:26:56Z` — **Run complete backend and frontend test and Docker E2E pipeline**
+```powershell
+$ErrorActionPreference = 'Continue'
+
+Write-Host "=== 1. Backend Build & All 14 Unit Test Suites ==="
+Push-Location "d:\My Work\rajtech-task\backend"
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend build failed"; exit 1 }
+npm run test:unit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend unit tests failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 2. Ensure Docker Engine & Clean-Slate Rebuild ==="
+docker info > $null 2>&1
+if ($LASTEXITCODE -ne 0) {
+  Write-Host "Starting Docker Desktop..."
+  docker desktop start
+  $ready = $false
+  for ($i = 0; $i -lt 35; $i++) {
+    Start-Sleep -Seconds 3
+    docker info > $null 2>&1
+    if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+  }
+  if (-not $ready) { Write-Error "Docker engine failed to start"; exit 1 }
+}
+
+docker compose down -v
+if ($LASTEXITCODE -ne 0) { Write-Error "docker compose down -v failed"; exit 1 }
+docker compose up --build -d
+if ($LASTEXITCODE -ne 0) { Write-Error "docker compose up --build -d failed"; exit 1 }
+
+$healthy = $false
+for ($i = 0; $i -lt 35; $i++) {
+  Start-Sleep -Seconds 2
+  try {
+    $h = Invoke-RestMethod -Uri "http://127.0.0.1:5173/api/health" -TimeoutSec 3 -ErrorAction Stop
+    if ($h.status -eq "ok") { $healthy = $true; break }
+  } catch {}
+}
+if (-not $healthy) {
+  docker compose ps
+  docker compose logs --tail=60
+  Write-Error "Docker stack failed healthcheck"
+  exit 1
+}
+docker compose ps
+
+Write-Host "=== 3. Backend PostgreSQL Integration & E2E Suites ==="
+Push-Location "d:\My Work\rajtech-task\backend"
+$env:DB_HOST = "127.0.0.1"
+$env:DB_PORT = "5433"
+npm run test:integration
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend integration tests failed"; exit 1 }
+npm run test:e2e
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend E2E tests failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 4. Frontend Unit, Integration, and Live Browser E2E Suites ==="
+Push-Location "d:\My Work\rajtech-task\frontend"
+npx tsc --noEmit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend tsc failed"; exit 1 }
+npm run lint
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend lint failed"; exit 1 }
+npm test
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend vitest failed"; exit 1 }
+npm run test:e2e
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend live browser E2E failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 5. Final Clean Seed Reset ==="
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5173/api/admin/reset" | ConvertTo-Json -Compress
+Write-Host "ALL BACKEND & FRONTEND UNIT, INTEGRATION, AND E2E SUITES PASSED!"
+
+```
+- `2026-12-24T06:36:39Z` — **Run live full-stack browser E2E test suite**
+```powershell
+Push-Location "d:\My Work\rajtech-task\frontend"
+npm run test:e2e
+$code = $LASTEXITCODE
+Pop-Location
+exit $code
+```
+- `2026-12-24T06:37:54Z` — **Rebuild frontend container and run full Vitest and live E2E suite**
+```powershell
+$ErrorActionPreference = 'Continue'
+Push-Location "d:\My Work\rajtech-task\frontend"
+npx tsc --noEmit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend tsc failed"; exit 1 }
+npm run lint
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend lint failed"; exit 1 }
+npm test
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend vitest failed"; exit 1 }
+Pop-Location
+
+docker compose up --build -d frontend
+if ($LASTEXITCODE -ne 0) { Write-Error "Docker frontend rebuild failed"; exit 1 }
+Start-Sleep -Seconds 3
+
+Push-Location "d:\My Work\rajtech-task\frontend"
+npm run test:e2e
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Live browser E2E failed"; exit 1 }
+Pop-Location
+
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5173/api/admin/reset" | ConvertTo-Json -Compress
+Write-Host "ALL FRONTEND & LIVE E2E TESTS PASSED!"
+
+```
+- `2026-12-24T06:40:56Z` — **Rebuild frontend container and run Vitest and live browser E2E**
+```powershell
+$ErrorActionPreference = 'Continue'
+Push-Location "d:\My Work\rajtech-task\frontend"
+npx tsc --noEmit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend tsc failed"; exit 1 }
+npm run lint
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend lint failed"; exit 1 }
+npm test
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend vitest failed"; exit 1 }
+Pop-Location
+
+docker compose up --build -d frontend
+if ($LASTEXITCODE -ne 0) { Write-Error "Docker frontend rebuild failed"; exit 1 }
+Start-Sleep -Seconds 3
+
+Push-Location "d:\My Work\rajtech-task\frontend"
+npm run test:e2e
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Live browser E2E failed"; exit 1 }
+Pop-Location
+
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5173/api/admin/reset" | ConvertTo-Json -Compress
+Write-Host "ALL FRONTEND & LIVE E2E TESTS PASSED!"
+
+```
+- `2026-12-24T06:43:10Z` — **Rebuild frontend container and run Vitest and live browser E2E**
+```powershell
+$ErrorActionPreference = 'Continue'
+Push-Location "d:\My Work\rajtech-task\frontend"
+npx tsc --noEmit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend tsc failed"; exit 1 }
+npm run lint
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend lint failed"; exit 1 }
+npm test
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend vitest failed"; exit 1 }
+Pop-Location
+
+docker compose up --build -d frontend
+if ($LASTEXITCODE -ne 0) { Write-Error "Docker frontend rebuild failed"; exit 1 }
+Start-Sleep -Seconds 3
+
+Push-Location "d:\My Work\rajtech-task\frontend"
+npm run test:e2e
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Live browser E2E failed"; exit 1 }
+Pop-Location
+
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5173/api/admin/reset" | ConvertTo-Json -Compress
+Write-Host "ALL FRONTEND & LIVE E2E TESTS PASSED!"
+
+```
+- `2026-12-24T06:45:15Z` — **Rebuild frontend container and run Vitest and live browser E2E**
+```powershell
+$ErrorActionPreference = 'Continue'
+Push-Location "d:\My Work\rajtech-task\frontend"
+npx tsc --noEmit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend tsc failed"; exit 1 }
+npm run lint
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend lint failed"; exit 1 }
+npm test
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend vitest failed"; exit 1 }
+Pop-Location
+
+docker compose up --build -d frontend
+if ($LASTEXITCODE -ne 0) { Write-Error "Docker frontend rebuild failed"; exit 1 }
+Start-Sleep -Seconds 3
+
+Push-Location "d:\My Work\rajtech-task\frontend"
+npm run test:e2e
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Live browser E2E failed"; exit 1 }
+Pop-Location
+
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5173/api/admin/reset" | ConvertTo-Json -Compress
+Write-Host "ALL FRONTEND & LIVE E2E TESTS PASSED!"
+
+```
+- `2026-12-24T06:46:56Z` — **Rebuild frontend container and run Vitest and live browser E2E**
+```powershell
+$ErrorActionPreference = 'Continue'
+Push-Location "d:\My Work\rajtech-task\frontend"
+npx tsc --noEmit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend tsc failed"; exit 1 }
+npm run lint
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend lint failed"; exit 1 }
+npm test
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend vitest failed"; exit 1 }
+Pop-Location
+
+docker compose up --build -d frontend
+if ($LASTEXITCODE -ne 0) { Write-Error "Docker frontend rebuild failed"; exit 1 }
+Start-Sleep -Seconds 3
+
+Push-Location "d:\My Work\rajtech-task\frontend"
+npm run test:e2e
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Live browser E2E failed"; exit 1 }
+Pop-Location
+
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5173/api/admin/reset" | ConvertTo-Json -Compress
+Write-Host "ALL FRONTEND & LIVE E2E TESTS PASSED!"
+
+```
+- `2026-12-24T06:48:51Z` — **Refresh git-log.md and verify clean git status**
+```powershell
+node "C:\Users\Reyad\.gemini\antigravity\brain\6c9af48e-2d5f-47ef-8853-d5187b4362d0\scratch\export_git_log.js"
+git status -sb
+```
+
+### Files Created / Modified
+
+- `write_file` `frontend\src\utils\uiFormatters.ts`
+- `edit_file` `backend\src\modules\incidents\rescue-plans\rescue-plans.service.ts`
+- `edit_file` `backend\src\modules\bookings\bookings.service.ts`
+- `edit_file` `backend\src\modules\incidents\incidents.service.ts`
+- `edit_file` `frontend\index.html`
+- `write_file` `frontend\src\components\OpsHeader.tsx`
+- `write_file` `frontend\src\components\ChaosSimulatorBar.tsx`
+- `write_file` `frontend\src\components\FleetCapacityGrid.tsx`
+- `write_file` `frontend\src\components\EmergencyTriagePanel.tsx`
+- `write_file` `frontend\src\components\ManualBookingDrawer.tsx`
+- `write_file` `frontend\src\components\AuditTrailPanel.tsx`
+- `write_file` `frontend\src\state\features\incidents\incidents.saga.ts`
+- `write_file` `frontend\src\state\features\bookings\bookings.saga.ts`
+- `write_file` `frontend\src\state\features\simulator\simulator.saga.ts`
+- `edit_file` `frontend\src\App.tsx`
+- `write_file` `frontend\src\test\setupTests.ts`
+- `write_file` `frontend\vite.config.ts`
+- `edit_file` `frontend\package.json`
+- `edit_file` `backend\package.json`
+- `write_file` `backend\test\jest-e2e.json`
+- `write_file` `backend\src\common\HttpExceptionFilter.spec.ts`
+- `write_file` `backend\src\modules\fleet\fleet.spec.ts`
+- `write_file` `backend\src\modules\audit\audit.spec.ts`
+- `write_file` `backend\src\modules\bookings\bookings.controller.spec.ts`
+- `write_file` `backend\src\modules\incidents\incidents.spec.ts`
+- `write_file` `backend\src\modules\events\events.controller.spec.ts`
+- `write_file` `backend\test\api-contracts-and-sse.integration-spec.ts`
+- `write_file` `frontend\src\test\fixtures.tsx`
+- `write_file` `frontend\src\utils\__tests__\uiFormatters.unit.test.ts`
+- `write_file` `frontend\src\state\__tests__\slices-and-selectors.unit.test.ts`
+- `write_file` `frontend\src\services\__tests__\services.unit.test.ts`
+- `write_file` `frontend\src\components\__tests__\components.unit.test.tsx`
+- `write_file` `frontend\src\__tests__\app-workflows.integration.test.tsx`
+- `write_file` `frontend\e2e\full-app.e2e.mjs`
+- `edit_file` `README.md`
+- `edit_file` `frontend\src\utils\uiFormatters.ts`
+- `edit_file` `frontend\src\test\fixtures.tsx`
+- `edit_file` `backend\src\modules\incidents\incidents.spec.ts`
+- `edit_file` `frontend\e2e\full-app.e2e.mjs`
+- `edit_file` `frontend\src\components\ManualBookingDrawer.tsx`
+- `edit_file` `frontend\src\utils\__tests__\uiFormatters.unit.test.ts`
+- `edit_file` `frontend\src\state\features\simulator\simulator.saga.ts`
+- `edit_file` `frontend\src\components\ChaosSimulatorBar.tsx`
+
+### Agent Final Response Summary
+
+I have audited and polished every visible surface of the client UI to remove all developer/coding text (`camelCase`, `PascalCase`, `snake_case`, `SCREAMING_SNAKE_CASE` enums, SQL statements, HTTP routes/status codes, and raw JSON), fixed two real UI state/timing bugs discovered during live E2E testing, and implemented complete **Unit, Integration, and End-to-End** test suites across both **Frontend** and **Backend**.
+
+---
+
+### 1. Client UI Copy Audit & Real Bugs Fixed
+- **Human-Readable UI Formatter Layer ([uiFormatters.ts](file:///d:/My%20Work/rajtech-task/frontend/src/utils/uiFormatters.ts)):**
+  - Eliminated all PascalCase/camelCase/snake-case identifiers (`ColdChain` → `Cold-Chain Operations Console`, `CoolingIncident` → `Incident · #...`, `IdempotencyKey` → `Protection Key · #...`, `OPS-DISPATCHER-UI` → `Operations Dispatcher`, `Dispatcher_Alpha` → `Dispatcher Alpha`, `IOT-SENSOR-TRK-FRZ-01` → `Telemetry Sensor (TRK-FRZ-01)`, `ERP-SURGE-04` → `Warehouse Order #04`).
+  - Replaced raw `JSON.stringify(log.details)` dumps in [AuditTrailPanel.tsx](file:///d:/My%20Work/rajtech-task/frontend/src/components/AuditTrailPanel.tsx) (and its hover tooltips) with structured operational summaries and clean `Label: Value` tooltips (including mapping `POST /api/bookings` → `Operation: Pallet Booking Reservation`).
+  - Replaced raw enum chips, code comparisons (`booked <= total`), SQL (`SELECT ... FOR UPDATE`), HTTP headers/status codes (`Idempotency-Key`, `X-Idempotent-Replay: true`, `200 OK`, `409 Conflict`, `HTTP 201`) across [OpsHeader.tsx](file:///d:/My%20Work/rajtech-task/frontend/src/components/OpsHeader.tsx), [ChaosSimulatorBar.tsx](file:///d:/My%20Work/rajtech-task/frontend/src/components/ChaosSimulatorBar.tsx), [FleetCapacityGrid.tsx](file:///d:/My%20Work/rajtech-task/frontend/src/components/FleetCapacityGrid.tsx), [EmergencyTriagePanel.tsx](file:///d:/My%20Work/rajtech-task/frontend/src/components/EmergencyTriagePanel.tsx), [ManualBookingDrawer.tsx](file:///d:/My%20Work/rajtech-task/frontend/src/components/ManualBookingDrawer.tsx), and human-facing prose in [rescue-plans.service.ts](file:///d:/My%20Work/rajtech-task/backend/src/modules/incidents/rescue-plans/rescue-plans.service.ts), [bookings.service.ts](file:///d:/My%20Work/rajtech-task/backend/src/modules/bookings/bookings.service.ts), and [incidents.service.ts](file:///d:/My%20Work/rajtech-task/backend/src/modules/incidents/incidents.service.ts).
+- **2 Real UX Bugs Caught & Fixed via Live E2E Testing:**
+  1. **Open Drawer State Reset ([ManualBookingDrawer.tsx](file:///d:/My%20Work/rajtech-task/frontend/src/components/ManualBookingDrawer.tsx)):** Background SSE / `getTruckList` refreshes after booking submission previously re-triggered `useEffect`, clearing the booking confirmation banner while the drawer was still open. Guarded initialization so it only runs when opening the drawer.
+  2. **Post-Reset Stale Truck UUID Race ([simulator.saga.ts](file:///d:/My%20Work/rajtech-task/frontend/src/state/features/simulator/simulator.saga.ts) & [ChaosSimulatorBar.tsx](file:///d:/My%20Work/rajtech-task/frontend/src/components/ChaosSimulatorBar.tsx)):** `resetSeedDataSaga` now awaits fresh re-seeded fleet, incident, and audit payloads before completing reset, and simulator buttons remain disabled while `isResetting` is active.
+
+---
+
+### 2. Test Suites Created & Verified
+
+#### Frontend (`frontend/`) — **21 Vitest Tests + Full Live Chrome E2E Suite**
+- **Unit Tests (`npm run test:unit` — 4 suites, 19/19 passed):**
+  - [uiFormatters.unit.test.ts](file:///d:/My%20Work/rajtech-task/frontend/src/utils/__tests__/uiFormatters.unit.test.ts): Tests all humanizers, status/event/entity/actor formatters, audit tooltip/summary formatters, and the `findDevTextViolations` scanner.
+  - [slices-and-selectors.unit.test.ts](file:///d:/My%20Work/rajtech-task/frontend/src/state/__tests__/slices-and-selectors.unit.test.ts): Tests all 6 Redux slices (`fleet`, `bookings`, `incidents`, `audit`, `simulator`, `snackbar`) and selectors across every `base`, `Success`, `Failed`, and `reset` action.
+  - [services.unit.test.ts](file:///d:/My%20Work/rajtech-task/frontend/src/services/__tests__/services.unit.test.ts): Tests zero-auth Axios `httpRequest`, all 5 domain services, `X-Idempotent-Replay` metadata preservation, and `useSseStream` connection/debounce lifecycle.
+  - [components.unit.test.tsx](file:///d:/My%20Work/rajtech-task/frontend/src/components/__tests__/components.unit.test.tsx): Tests rendering, interactions, and zero dev-jargon copy across all 7 UI components.
+- **Integration Tests (`npm run test:integration` — 1 suite, 2/2 passed):**
+  - [app-workflows.integration.test.tsx](file:///d:/My%20Work/rajtech-task/frontend/src/__tests__/app-workflows.integration.test.tsx): Mounts full `<App />` with real Redux store + Redux-Saga middleware, verifying initial hydration, SSE connection, Scenarios 1–4, Audit Trail filtering, Reset Seed Data, Manual Split-Booking + Duplicate Key Replay, and zero dev-text violations at every step.
+- **Live Browser E2E (`npm run test:e2e` — PASSED on headless Chrome against Docker stack):**
+  - [full-app.e2e.mjs](file:///d:/My%20Work/rajtech-task/frontend/e2e/full-app.e2e.mjs): Drives the live running app at `http://127.0.0.1:5173/` through initial load, Manual Split-Booking Drawer + Duplicate Replay, Scenarios 1–4, all Audit filter tabs, and live DOM + tooltip copy scanning (`jsExceptions: []`, `consoleErrors: []`, `gradients: 0`).
+
+#### Backend (`backend/`) — **14 Unit Suites (34 Tests) + 3 PostgreSQL Integration/E2E Suites (12 Tests)**
+- **Unit Tests (`npm run test:unit` — 14 suites, 34/34 passed):**
+  - Added [HttpExceptionFilter.spec.ts](file:///d:/My%20Work/rajtech-task/backend/src/common/HttpExceptionFilter.spec.ts), [fleet.spec.ts](file:///d:/My%20Work/rajtech-task/backend/src/modules/fleet/fleet.spec.ts), [audit.spec.ts](file:///d:/My%20Work/rajtech-task/backend/src/modules/audit/audit.spec.ts), [bookings.controller.spec.ts](file:///d:/My%20Work/rajtech-task/backend/src/modules/bookings/bookings.controller.spec.ts), [incidents.spec.ts](file:///d:/My%20Work/rajtech-task/backend/src/modules/incidents/incidents.spec.ts), and [events.controller.spec.ts](file:///d:/My%20Work/rajtech-task/backend/src/modules/events/events.controller.spec.ts) alongside the existing 8 unit suites.
+- **Integration Tests (`npm run test:integration` — 1 suite, 5/5 passed):**
+  - [api-contracts-and-sse.integration-spec.ts](file:///d:/My%20Work/rajtech-task/backend/test/api-contracts-and-sse.integration-spec.ts): Verifies `/api/health`, zero-auth Swagger OpenAPI schema, DTO & `Idempotency-Key` validations across all endpoints, duplicate-leg pallet aggregation, raw PostgreSQL `CHECK` & partial unique index enforcement, live HTTP SSE frame streaming (`CONNECTED` + `SYSTEM_RESET`), and clean human-facing rationale formatting.
+- **Full Concurrency & Race E2E (`npm run test:e2e` — 3 suites, 12/12 passed):**
+  - Runs [api-contracts-and-sse.integration-spec.ts](file:///d:/My%20Work/rajtech-task/backend/test/api-contracts-and-sse.integration-spec.ts), [bookings-concurrency.e2e-spec.ts](file:///d:/My%20Work/rajtech-task/backend/test/bookings-concurrency.e2e-spec.ts), and [incidents-rescue-race.e2e-spec.ts](file:///d:/My%20Work/rajtech-task/backend/test/incidents-rescue-race.e2e-spec.ts).
+
+---
+
+### 3. Commands to Run Every Test Layer
+With the Docker stack running (`docker compose up --build -d`):
+
+```bash
+# Backend Unit, Integration, and Full E2E
+cd backend
+npm run test:unit
+$env:DB_HOST="127.0.0.1"; $env:DB_PORT="5433"; npm run test:integration
+$env:DB_HOST="127.0.0.1"; $env:DB_PORT="5433"; npm run test:e2e
+
+# Frontend Unit, Integration, and Live Browser E2E
+cd ../frontend
+npm run test:unit
+npm run test:integration
+npm run test:e2e
+```
+
+---
+
+## Turn 18 — User Prompt (2026-12-24T06:38:32Z)
+
+````markdown
+reResolve all the issues through frontend and backend in this project. Analyze every corner and watch all the files. Any code issue or bug issue, resolve it. 
+````
+
+### Executed Shell Commands
+
+- `2026-12-24T06:49:34Z` — **Run backend ESLint check across src and test**
+```powershell
+Push-Location "d:\My Work\rajtech-task\backend"
+npx eslint "{src,test}/**/*.ts"
+$code = $LASTEXITCODE
+Pop-Location
+Write-Host "Backend ESLint exit code: $code"
+```
+- `2026-12-24T06:50:01Z` — **List all config files in backend root**
+```powershell
+Get-ChildItem -Force "d:\My Work\rajtech-task\backend" | Select-Object Name
+```
+- `2026-12-24T06:50:39Z` — **List all config files in frontend root**
+```powershell
+Get-ChildItem -Force "d:\My Work\rajtech-task\frontend" | Select-Object Name
+```
+- `2026-12-24T06:52:06Z` — **Inspect frontend .husky hooks**
+```powershell
+Get-ChildItem -Force "d:\My Work\rajtech-task\frontend\.husky" | ForEach-Object { Write-Host "=== $($_.Name) ==="; if (-not $_.PSIsContainer) { Get-Content $_.FullName } }
+```
+- `2026-12-24T06:53:44Z` — **Run backend ESLint check across all src and test files**
+```powershell
+Push-Location "d:\My Work\rajtech-task\backend"
+npm run lint
+$code = $LASTEXITCODE
+Pop-Location
+exit $code
+```
+- `2026-12-24T06:54:19Z` — **Run complete backend and frontend lint, build, unit, integration, and E2E pipeline**
+```powershell
+$ErrorActionPreference = 'Continue'
+
+Write-Host "=== 1. Backend Lint (0 warnings), Build, and Unit Tests ==="
+Push-Location "d:\My Work\rajtech-task\backend"
+npm run lint
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend lint failed"; exit 1 }
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend build failed"; exit 1 }
+npm run test:unit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend unit tests failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 2. Frontend Typecheck, Lint (0 warnings), Unit + Integration Tests, and Production Build ==="
+Push-Location "d:\My Work\rajtech-task\frontend"
+npx tsc --noEmit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend tsc failed"; exit 1 }
+npm run lint
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend lint failed"; exit 1 }
+npm run test:unit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend unit tests failed"; exit 1 }
+npm run test:integration
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend integration tests failed"; exit 1 }
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend build failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 3. Clean-Slate Docker Rebuild & Health Verification ==="
+docker compose down -v
+if ($LASTEXITCODE -ne 0) { Write-Error "docker compose down -v failed"; exit 1 }
+docker compose up --build -d
+if ($LASTEXITCODE -ne 0) { Write-Error "docker compose up --build -d failed"; exit 1 }
+
+$healthy = $false
+for ($i = 0; $i -lt 35; $i++) {
+  Start-Sleep -Seconds 2
+  try {
+    $h = Invoke-RestMethod -Uri "http://127.0.0.1:5173/api/health" -TimeoutSec 3 -ErrorAction Stop
+    if ($h.status -eq "ok") { $healthy = $true; break }
+  } catch {}
+}
+if (-not $healthy) {
+  docker compose ps
+  docker compose logs --tail=60
+  Write-Error "Docker stack failed healthcheck"
+  exit 1
+}
+docker compose ps
+
+Write-Host "=== 4. Backend PostgreSQL Integration & Concurrency/Race E2E Suites ==="
+Push-Location "d:\My Work\rajtech-task\backend"
+$env:DB_HOST = "127.0.0.1"
+$env:DB_PORT = "5433"
+npm run test:integration
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend integration tests failed"; exit 1 }
+npm run test:e2e
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend E2E tests failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 5. Frontend Live Full-Stack Browser E2E Suite ==="
+Push-Location "d:\My Work\rajtech-task\frontend"
+npm run test:e2e
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend live browser E2E failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 6. Final Clean Database Reset ==="
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5173/api/admin/reset" | ConvertTo-Json -Compress
+Write-Host "ALL LINTS, BUILDS, UNIT, INTEGRATION, AND E2E CHECKS PASSED!"
+
+```
+- `2026-12-24T07:03:14Z` — **Refresh git-log.md with latest transcript turns**
+```powershell
+node "C:\Users\Reyad\.gemini\antigravity\brain\6c9af48e-2d5f-47ef-8853-d5187b4362d0\scratch\export_git_log.js"
+```
+
+### Files Created / Modified
+
+- `write_file` `backend\eslint.config.mjs`
+- `edit_file` `backend\package.json`
+- `edit_file` `backend\src\modules\bookings\bookings.service.ts`
+- `edit_file` `backend\src\modules\bookings\idempotency\idempotency.service.ts`
+- `edit_file` `backend\src\modules\incidents\incidents.repository.ts`
+- `edit_file` `backend\src\modules\incidents\incidents.service.ts`
+- `write_file` `frontend\src\components\ToastContainer.tsx`
+- `edit_file` `frontend\src\components\EmergencyTriagePanel.tsx`
+- `edit_file` `frontend\src\components\ManualBookingDrawer.tsx`
+- `edit_file` `frontend\src\utils\uiFormatters.ts`
+- `edit_file` `README.md`
+- `edit_file` `backend\test\api-contracts-and-sse.integration-spec.ts`
+- `edit_file` `frontend\src\components\__tests__\components.unit.test.tsx`
+- `edit_file` `backend\src\modules\incidents\DTOs\iot-alert.dto.ts`
+
+### Agent Final Response Summary
+
+Backend and frontend linters (`0` warnings), builds, all unit and frontend integration suites, and the clean-slate Docker rebuild (`docker compose down -v && docker compose up --build`) have already passed and all three containers are healthy. The pipeline is now completing the live PostgreSQL integration/E2E and Chrome browser E2E suites.
 
 ---

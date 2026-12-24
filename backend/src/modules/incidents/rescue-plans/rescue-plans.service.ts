@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { RescuePlanAllocationItem } from '../../../db/entities/rescue-plan.entity';
 import { Truck } from '../../../db/entities/truck.entity';
-import { TruckStatus } from '../../../db/enums/cold-chain.enums';
+import { TempZone, TruckStatus } from '../../../db/enums/cold-chain.enums';
 import {
     IRescuePlanner,
     ProposedRescuePlan,
@@ -375,6 +375,11 @@ export class RescuePlansService implements IRescuePlanner {
             ? ` Outranks ${runnerUp.allocations.map((a) => a.truckCode).join('+')} (Score ${runnerUp.aiScore}/100, ETA ${runnerUp.etaMinutes}m).`
             : '';
 
-        return `Selected ${truckSummary} for ${distressedPallets} ${distressedTruck.tempZone} pallets (ETA ${plan.etaMinutes}m vs ${remainingSpoilageMinutes}m spoilage window; ${plan.safetyMarginMinutes}m safety buffer). ${consolidationNote} ${hubNote}${comparisonNote}`;
+        const zoneLabel =
+            distressedTruck.tempZone === TempZone.FROZEN_MINUS_20
+                ? '-20°C Frozen'
+                : '2–8°C Chilled';
+
+        return `Selected ${truckSummary} for ${distressedPallets} ${zoneLabel} pallets (ETA ${plan.etaMinutes}m vs ${remainingSpoilageMinutes}m spoilage window; ${plan.safetyMarginMinutes}m safety buffer). ${consolidationNote} ${hubNote}${comparisonNote}`;
     }
 }

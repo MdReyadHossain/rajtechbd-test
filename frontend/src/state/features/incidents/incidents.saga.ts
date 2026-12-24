@@ -2,6 +2,10 @@ import { PayloadAction } from '@reduxjs/toolkit';
 import { takeLatest } from 'redux-saga/effects';
 import { all, call, put } from 'typed-redux-saga';
 import IncidentsService from '../../../services/incidents.service';
+import {
+    formatReasonBadge,
+    sanitizeMessageText,
+} from '../../../utils/uiFormatters';
 import { getAuditLogList } from '../audit/audit.slice';
 import { getTruckList } from '../fleet/fleet.slice';
 import { resetRunOverrideRace } from '../simulator/simulator.slice';
@@ -47,25 +51,28 @@ function* triggerCoolingFailureSaga(
             truckId,
             currentTempC,
             alertType: 'COOLING_FAILURE' as const,
-            actor: actor || `IOT-SENSOR-${truckCode}`,
+            actor: actor || `Telemetry Sensor (${truckCode})`,
         });
 
         if (res.status === 201 || res.status === 200) {
             const plansCount = res.data.incident?.rescuePlans?.length ?? 0;
-            const summaryText = `${truckCode} flagged COOLING_FAILURE (${currentTempC}°C) → ${plansCount} ranked AI rescue plan(s) ready`;
+            const planLabel = plansCount === 1 ? 'rescue plan' : 'rescue plans';
+            const summaryText = `${truckCode} flagged Cooling Failure (${currentTempC}°C) · ${plansCount} ranked AI ${planLabel} ready`;
             yield* put(triggerCoolingFailureSuccess(summaryText));
             yield* put(resetRunOverrideRace());
             yield* put(
                 showWarningSnackbar({
                     title: `Cooling Failure: ${truckCode}`,
-                    message: `Local AI Planner generated ${plansCount} deterministic-verified rescue plan(s).`,
-                    badge: res.isIdempotentReplay ? 'IDEMPOTENT REPLAY' : 'TRIAGE READY',
+                    message: `Local AI Planner generated ${plansCount} safety-verified ${planLabel}.`,
+                    badge: res.isIdempotentReplay ? 'Safe Replay' : 'Triage Ready',
                 }),
             );
         } else {
-            const errMsg = res.data?.message || `IoT alert failed (HTTP ${res.status})`;
+            const errMsg = sanitizeMessageText(
+                res.data?.message || 'Sensor alert could not be processed',
+            );
             yield* put(triggerCoolingFailureFailed(errMsg));
-            yield* put(showErrorSnackbar({ title: 'IoT Alert Error', message: errMsg }));
+            yield* put(showErrorSnackbar({ title: 'Sensor Alert Error', message: errMsg }));
         }
 
         yield* put(getTruckList());
@@ -75,7 +82,7 @@ function* triggerCoolingFailureSaga(
         const message =
             err instanceof Error ? err.message : 'Failed to trigger cooling failure';
         yield* put(triggerCoolingFailureFailed(message));
-        yield* put(showErrorSnackbar({ title: 'IoT Alert Error', message }));
+        yield* put(showErrorSnackbar({ title: 'Sensor Alert Error', message }));
     }
 }
 
@@ -94,18 +101,20 @@ function* approveRescuePlanSaga(action: PayloadAction<IApproveRescuePlanPayload>
             yield* put(
                 showSuccessSnackbar({
                     title: 'Rescue Plan Dispatched',
-                    message: res.data.message,
-                    badge: `v${res.data.previousVersion} -> v${res.data.newVersion}`,
+                    message: sanitizeMessageText(res.data.message),
+                    badge: `Rev ${res.data.previousVersion} → ${res.data.newVersion}`,
                 }),
             );
         } else {
-            const msg = res.data?.message || `Approval rejected (HTTP ${res.status})`;
+            const msg = sanitizeMessageText(
+                res.data?.message || 'Approval blocked due to concurrent update',
+            );
             yield* put(approveRescuePlanFailed(msg));
             yield* put(
                 showErrorSnackbar({
-                    title: `HTTP ${res.status} Conflict`,
+                    title: 'Competing Approval Blocked',
                     message: msg,
-                    badge: res.data?.reasonCode ?? 'CONFLICT',
+                    badge: formatReasonBadge(res.data?.reasonCode ?? 'Concurrent Update'),
                 }),
             );
         }

@@ -1,14 +1,20 @@
 import { PayloadAction } from '@reduxjs/toolkit';
 import { takeLatest } from 'redux-saga/effects';
 import { all, call, put } from 'typed-redux-saga';
+import AuditService from '../../../services/audit.service';
 import BookingsService from '../../../services/bookings.service';
 import FleetService from '../../../services/fleet.service';
 import IncidentsService from '../../../services/incidents.service';
 import SimulatorService from '../../../services/simulator.service';
-import { getAuditLogList, setAuditEventFilter } from '../audit/audit.slice';
-import { getTruckList } from '../fleet/fleet.slice';
+import {
+    getAuditLogList,
+    getAuditLogListSuccess,
+    setAuditEventFilter,
+} from '../audit/audit.slice';
+import { getTruckList, getTruckListSuccess } from '../fleet/fleet.slice';
 import {
     getIncidentList,
+    getIncidentListSuccess,
     resetTriggerCoolingFailure,
 } from '../incidents/incidents.slice';
 import {
@@ -36,12 +42,17 @@ import {
 function* resetSeedDataSaga() {
     try {
         yield* call(SimulatorService.resetSeedData);
-        yield* put(resetSeedDataSuccess());
+        const { freshTrucks, freshIncidents, freshAudits } = yield* all({
+            freshTrucks: call(FleetService.getTrucks),
+            freshIncidents: call(IncidentsService.getIncidents),
+            freshAudits: call(AuditService.getAuditLogs, undefined),
+        });
+        yield* put(getTruckListSuccess(freshTrucks));
+        yield* put(getIncidentListSuccess(freshIncidents));
+        yield* put(getAuditLogListSuccess(freshAudits));
         yield* put(resetTriggerCoolingFailure());
         yield* put(setAuditEventFilter('ALL'));
-        yield* put(getTruckList());
-        yield* put(getIncidentList());
-        yield* put(getAuditLogList(undefined));
+        yield* put(resetSeedDataSuccess());
         yield* put(
             showSuccessSnackbar({
                 title: 'Seed Data Reset',
@@ -59,7 +70,9 @@ function* resetSeedDataSaga() {
 
 function* runFlashSurgeSaga(action: PayloadAction<IRunFlashSurgePayload>) {
     try {
-        const { trucks } = action.payload;
+        const fetchedTrucks = yield* call(FleetService.getTrucks);
+        const trucks =
+            fetchedTrucks.length > 0 ? fetchedTrucks : action.payload.trucks;
         const activeFrozen = trucks.filter(
             (t) => t.status === 'ACTIVE' && t.tempZone === 'FROZEN_MINUS_20',
         );
@@ -103,7 +116,7 @@ function* runFlashSurgeSaga(action: PayloadAction<IRunFlashSurgePayload>) {
                                 ? 'Surge Vaccine Crate'
                                 : 'Split Cold-Chain Order',
                         tempZone,
-                        actor: `ERP-SURGE-${String(idx + 1).padStart(2, '0')}`,
+                        actor: `Warehouse Order #${String(idx + 1).padStart(2, '0')}`,
                         legs,
                     });
                 }),
@@ -138,7 +151,7 @@ function* runFlashSurgeSaga(action: PayloadAction<IRunFlashSurgePayload>) {
                 showSuccessSnackbar({
                     title: 'Scenario 1 Complete (50 Concurrent Requests)',
                     message: `Confirmed: ${confirmed} | Atomic Rollbacks: ${atomicRollbacks} | Oversold: ${oversold}`,
-                    badge: 'ZERO OVERSELL',
+                    badge: 'Zero Oversell',
                 }),
             );
         } else {
@@ -159,7 +172,9 @@ function* runFlashSurgeSaga(action: PayloadAction<IRunFlashSurgePayload>) {
 
 function* runRetryStormSaga(action: PayloadAction<IRunRetryStormPayload>) {
     try {
-        const { trucks } = action.payload;
+        const fetchedTrucks = yield* call(FleetService.getTrucks);
+        const trucks =
+            fetchedTrucks.length > 0 ? fetchedTrucks : action.payload.trucks;
         const target =
             trucks.find(
                 (t) =>
@@ -184,9 +199,9 @@ function* runRetryStormSaga(action: PayloadAction<IRunRetryStormPayload>) {
             Promise.all(
                 Array.from({ length: 20 }, () =>
                     BookingsService.createBooking(sharedKey, {
-                        cargoType: 'ERP Retry-Storm Biologics',
+                        cargoType: 'Retry-Storm Biologics Batch',
                         tempZone: target.tempZone,
-                        actor: 'ERP-RETRY-GATEWAY',
+                        actor: 'Partner Order Gateway',
                         legs: [{ truckId: target.id, pallets: palletsToBook }],
                     }),
                 ),
@@ -218,8 +233,8 @@ function* runRetryStormSaga(action: PayloadAction<IRunRetryStormPayload>) {
         yield* put(
             showInfoSnackbar({
                 title: 'Scenario 2 Complete (20x Retry Storm)',
-                message: `Executed Once: ${executedOnce} | Replays: ${idempotentReplays} | Double-Booked: ${doubleBooked}`,
-                badge: 'IDEMPOTENT REPLAY',
+                message: `Executed Once: ${executedOnce} | Safe Replays: ${idempotentReplays} | Double-Booked: ${doubleBooked}`,
+                badge: 'Safe Replay',
             }),
         );
     } catch (err: unknown) {
@@ -268,7 +283,7 @@ function* runOverrideRaceSaga(action: PayloadAction<IRunOverrideRacePayload>) {
         const loser = entries.find((e) => e.res.status === 409);
 
         if (winner && loser) {
-            const versionTransition = `v${winner.res.data.previousVersion ?? incident.version} -> v${winner.res.data.newVersion ?? incident.version + 1}`;
+            const versionTransition = `Rev ${winner.res.data.previousVersion ?? incident.version} → ${winner.res.data.newVersion ?? incident.version + 1}`;
             yield* put(
                 runOverrideRaceSuccess({
                     winnerDispatcher: winner.dispatcher,
@@ -281,9 +296,9 @@ function* runOverrideRaceSaga(action: PayloadAction<IRunOverrideRacePayload>) {
             );
             yield* put(
                 showWarningSnackbar({
-                    title: `409 Conflict Resolved (${versionTransition})`,
-                    message: `Winner: ${winner.dispatcher} (200 OK). Loser: ${loser.dispatcher} rejected with 409 Conflict.`,
-                    badge: '409 CONFLICT',
+                    title: `Competing Approval Resolved (${versionTransition})`,
+                    message: `Approved: ${winner.dispatcher}. Blocked duplicate override from ${loser.dispatcher}.`,
+                    badge: 'Conflict Blocked',
                 }),
             );
         } else {

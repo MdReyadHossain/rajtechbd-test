@@ -33,7 +33,7 @@ export class IotAlertDto {
     })
     @IsOptional()
     @IsIn(['COOLING_FAILURE'])
-    alertType?: 'COOLING_FAILURE' = 'COOLING_FAILURE';
+    alertType?: 'COOLING_FAILURE';
 
     @ApiPropertyOptional({
         description:

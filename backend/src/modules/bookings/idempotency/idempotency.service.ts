@@ -95,6 +95,13 @@ export class IdempotencyService {
         while (true) {
             const existing = await this.idempotencyRepository.findByKey(trimmedKey);
 
+            if (existing && existing.endpoint && existing.endpoint !== options.endpoint) {
+                throw new ConflictException({
+                    message: 'Request protection key was already used for a different operation',
+                    reasonCode: 'IDEMPOTENCY_KEY_ENDPOINT_MISMATCH',
+                });
+            }
+
             if (existing && existing.status === IdempotencyStatus.COMPLETED) {
                 const statusCode = existing.responseStatus ?? 200;
                 const body = (existing.responseBody ?? {}) as T;

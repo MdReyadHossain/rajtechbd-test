@@ -64,7 +64,7 @@ export const OpsHeader: React.FC<OpsHeaderProps> = ({
                         </Box>
                         <Box>
                             <Typography variant="h6" component="h1" fontWeight={700} color="text.primary">
-                                ColdChain Ops Console
+                                Cold-Chain Operations Console
                             </Typography>
                             <Typography variant="body2" color="text.secondary">
                                 Real-Time B2B Cold-Chain Cargo Capacity &amp; Emergency Re-allocation
@@ -75,7 +75,7 @@ export const OpsHeader: React.FC<OpsHeaderProps> = ({
                     <Box className={styles.actionsGroup}>
                         <Tooltip
                             arrow
-                            title="Live Server-Sent Events (SSE) stream from /api/events/stream for instant capacity, incident, and audit updates"
+                            title="Real-time live operations feed for automatic fleet capacity, emergency incident, and audit updates"
                         >
                             <Chip
                                 data-testid="sse-status"
@@ -89,7 +89,7 @@ export const OpsHeader: React.FC<OpsHeaderProps> = ({
 
                         <Tooltip
                             arrow
-                            title="Manually create a single-truck or atomic 2-truck split-shipment booking with a custom or reused Idempotency-Key"
+                            title="Create a single-truck or multi-truck split pallet booking with duplicate-request protection"
                         >
                             <Button
                                 variant="contained"
@@ -97,6 +97,7 @@ export const OpsHeader: React.FC<OpsHeaderProps> = ({
                                 size="small"
                                 startIcon={<AddIcon />}
                                 onClick={onOpenBookingDrawer}
+                                data-testid="btn-open-manual-booking"
                             >
                                 Manual Split-Booking
                             </Button>
@@ -104,7 +105,7 @@ export const OpsHeader: React.FC<OpsHeaderProps> = ({
 
                         <Tooltip
                             arrow
-                            title="Truncates all tables and re-seeds 4 hubs, 8 active trucks, and 3 pre-booked shipments via POST /api/admin/reset"
+                            title="Restore the initial 4 regional hubs, 8 refrigerated trucks, and 3 pre-booked shipments"
                         >
                             <span>
                                 <Button
@@ -127,11 +128,11 @@ export const OpsHeader: React.FC<OpsHeaderProps> = ({
                     <Grid item xs={6} sm={4} md={2.4}>
                         <Tooltip
                             arrow
-                            title="Refrigerated trucks currently in ACTIVE status and eligible to accept bookings or rescue transfers"
+                            title="Refrigerated trucks currently active on route and ready to accept pallet bookings or rescue transfers"
                         >
-                            <Paper variant="outlined" className={styles.kpiCard}>
+                            <Paper variant="outlined" className={styles.kpiCard} data-testid="kpi-active-trucks">
                                 <Typography variant="caption" color="text.secondary" fontWeight={600}>
-                                    ACTIVE TRUCKS
+                                    Active Trucks
                                 </Typography>
                                 <Box className={styles.kpiValueRow}>
                                     <Typography variant="h5" fontWeight={700} color="text.primary">
@@ -148,11 +149,11 @@ export const OpsHeader: React.FC<OpsHeaderProps> = ({
                     <Grid item xs={6} sm={4} md={2.4}>
                         <Tooltip
                             arrow
-                            title="Total open pallet slots across ACTIVE -20°C Frozen trucks"
+                            title="Total open pallet slots across active -20°C Frozen fleet compartments"
                         >
-                            <Paper variant="outlined" className={styles.kpiCard}>
+                            <Paper variant="outlined" className={styles.kpiCard} data-testid="kpi-frozen-free">
                                 <Typography variant="caption" color="info.main" fontWeight={600}>
-                                    FROZEN (-20°C) FREE
+                                    Frozen (-20°C) Free
                                 </Typography>
                                 <Box className={styles.kpiValueRow}>
                                     <Typography variant="h5" fontWeight={700} color="text.primary">
@@ -169,11 +170,11 @@ export const OpsHeader: React.FC<OpsHeaderProps> = ({
                     <Grid item xs={6} sm={4} md={2.4}>
                         <Tooltip
                             arrow
-                            title="Total open pallet slots across ACTIVE 2–8°C Chilled trucks"
+                            title="Total open pallet slots across active 2–8°C Chilled fleet compartments"
                         >
-                            <Paper variant="outlined" className={styles.kpiCard}>
+                            <Paper variant="outlined" className={styles.kpiCard} data-testid="kpi-chilled-free">
                                 <Typography variant="caption" color="primary.main" fontWeight={600}>
-                                    CHILLED (2–8°C) FREE
+                                    Chilled (2–8°C) Free
                                 </Typography>
                                 <Box className={styles.kpiValueRow}>
                                     <Typography variant="h5" fontWeight={700} color="text.primary">
@@ -190,18 +191,19 @@ export const OpsHeader: React.FC<OpsHeaderProps> = ({
                     <Grid item xs={6} sm={6} md={2.4}>
                         <Tooltip
                             arrow
-                            title="Open mid-route cooling-failure incidents awaiting dispatcher rescue plan approval"
+                            title="Open mid-route cooling-failure emergencies awaiting dispatcher rescue approval"
                         >
                             <Paper
                                 variant="outlined"
                                 className={`${styles.kpiCard} ${openEmergencies > 0 ? styles.kpiCardAlert : ''}`}
+                                data-testid="kpi-open-emergencies"
                             >
                                 <Typography
                                     variant="caption"
                                     color={openEmergencies > 0 ? 'error.main' : 'text.secondary'}
                                     fontWeight={600}
                                 >
-                                    OPEN EMERGENCIES
+                                    Open Emergencies
                                 </Typography>
                                 <Box className={styles.kpiValueRow}>
                                     <Typography
@@ -219,11 +221,11 @@ export const OpsHeader: React.FC<OpsHeaderProps> = ({
                     <Grid item xs={12} sm={6} md={2.4}>
                         <Tooltip
                             arrow
-                            title="Total immutable append-only audit log entries recorded in PostgreSQL (including rolled-back conflicts)"
+                            title="Total permanent operational audit records, including rolled-back bookings and prevented conflicting overrides"
                         >
-                            <Paper variant="outlined" className={styles.kpiCard}>
+                            <Paper variant="outlined" className={styles.kpiCard} data-testid="kpi-audit-events">
                                 <Typography variant="caption" color="text.secondary" fontWeight={600}>
-                                    AUDIT EVENTS
+                                    Audit Events
                                 </Typography>
                                 <Box className={styles.kpiValueRow}>
                                     <Typography variant="h5" fontWeight={700} color="text.primary">

@@ -16,6 +16,7 @@ import {
     Typography,
 } from 'convertupleads-theme';
 import { Truck } from '../types/coldchain.types';
+import { formatTempZone, formatTruckStatus } from '../utils/uiFormatters';
 import styles from './FleetCapacityGrid.module.scss';
 
 interface FleetCapacityGridProps {
@@ -47,27 +48,33 @@ export const FleetCapacityGrid: React.FC<FleetCapacityGridProps> = ({
     );
 
     return (
-        <Paper variant="outlined" sx={{ p: 2.5 }} className={styles.panelPaper}>
+        <Paper
+            variant="outlined"
+            sx={{ p: 2.5 }}
+            className={styles.panelPaper}
+            data-testid="fleet-capacity-panel"
+        >
             <Box className={styles.panelHeader}>
                 <Box>
                     <Typography variant="subtitle1" fontWeight={700} color="text.primary">
                         Live Fleet &amp; Pallet Capacity
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Real-time pallet availability enforced by PostgreSQL row locks &amp; CHECK constraints
+                        Real-time compartment availability with transactional overbooking protection
                     </Typography>
                 </Box>
 
                 <Tooltip
                     arrow
-                    title="Live safety invariant check: verifies booked_pallets <= total_capacity and available_pallets >= 0 on every truck"
+                    title="Continuous fleet safety check confirming booked pallets never exceed compartment capacity on any truck"
                 >
                     <Chip
                         size="small"
                         variant="tonal"
                         color={anyOversold ? 'error' : 'success'}
                         icon={<CheckCircleOutlineIcon />}
-                        label={anyOversold ? 'Invariant Violation' : 'Oversold: 0'}
+                        label={anyOversold ? 'Capacity Violation' : 'Oversold: 0'}
+                        data-testid="fleet-oversold-chip"
                     />
                 </Tooltip>
             </Box>
@@ -121,7 +128,7 @@ export const FleetCapacityGrid: React.FC<FleetCapacityGridProps> = ({
                                                             size="xSmall"
                                                             variant="tonal"
                                                             color={isFrozen ? 'info' : 'primary'}
-                                                            label={isFrozen ? '-20°C Frozen' : '2–8°C Chilled'}
+                                                            label={formatTempZone(truck.tempZone)}
                                                         />
                                                     </Tooltip>
                                                 </Box>
@@ -130,8 +137,8 @@ export const FleetCapacityGrid: React.FC<FleetCapacityGridProps> = ({
                                                     color="text.secondary"
                                                     sx={{ display: 'block', mt: 0.5 }}
                                                 >
-                                                    Route: {truck.originHub?.code ?? 'N/A'} →{' '}
-                                                    {truck.destinationHub?.code ?? 'N/A'}
+                                                    Route: {truck.originHub?.code ?? 'Origin'} →{' '}
+                                                    {truck.destinationHub?.code ?? 'Destination'}
                                                 </Typography>
                                             </Box>
 
@@ -140,7 +147,8 @@ export const FleetCapacityGrid: React.FC<FleetCapacityGridProps> = ({
                                                     size="xSmall"
                                                     variant="tonal"
                                                     color={getStatusColor(truck.status)}
-                                                    label={truck.status.replace(/_/g, ' ')}
+                                                    label={formatTruckStatus(truck.status)}
+                                                    data-testid={`truck-status-${truck.code}`}
                                                 />
                                                 <Tooltip arrow title="Latest reported cargo compartment temperature">
                                                     <Stack direction="row" alignItems="center" spacing={0.25}>
@@ -187,21 +195,21 @@ export const FleetCapacityGrid: React.FC<FleetCapacityGridProps> = ({
                                             <Box className={styles.capacityFooter}>
                                                 <Tooltip
                                                     arrow
-                                                    title="Guaranteed by transactional SELECT ... FOR UPDATE and database CHECK constraint"
+                                                    title="Enforced by transactional row locking and database capacity boundaries"
                                                 >
                                                     <Typography
                                                         variant="caption"
                                                         fontWeight={600}
                                                         color={isSafe ? 'success.main' : 'error.main'}
                                                     >
-                                                        {isSafe ? '✓ booked <= total' : '✗ Overbooked'}
+                                                        {isSafe ? '✓ Within Capacity' : '✗ Overbooked'}
                                                     </Typography>
                                                 </Tooltip>
 
                                                 {truck.status === 'ACTIVE' && truck.availablePallets > 0 && (
                                                     <Tooltip
                                                         arrow
-                                                        title={`Open manual single/split booking drawer pre-selected with ${truck.code}`}
+                                                        title={`Open manual single or split booking drawer pre-selected with ${truck.code}`}
                                                     >
                                                         <Button
                                                             size="small"
@@ -209,6 +217,7 @@ export const FleetCapacityGrid: React.FC<FleetCapacityGridProps> = ({
                                                             color="primary"
                                                             onClick={() => onOpenBookingForTruck(truck.id)}
                                                             sx={{ minWidth: 'auto', py: 0, px: 0.75 }}
+                                                            data-testid={`btn-book-truck-${truck.code}`}
                                                         >
                                                             Book slots
                                                         </Button>
@@ -223,12 +232,12 @@ export const FleetCapacityGrid: React.FC<FleetCapacityGridProps> = ({
                                                     <Tooltip
                                                         key={alloc.id}
                                                         arrow
-                                                        title={`Shipment ${alloc.referenceCode} · Spoilage window: ${alloc.spoilageWindowMinutes}m`}
+                                                        title={`Shipment ${alloc.referenceCode} · Spoilage window: ${alloc.spoilageWindowMinutes} min`}
                                                     >
                                                         <Chip
                                                             size="xSmall"
                                                             variant="outlined"
-                                                            label={`${alloc.cargoType} · ${alloc.pallets}p`}
+                                                            label={`${alloc.cargoType} · ${alloc.pallets} pallets`}
                                                         />
                                                     </Tooltip>
                                                 ))}

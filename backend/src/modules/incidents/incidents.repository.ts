@@ -145,8 +145,14 @@ export class IncidentsRepository {
             approvedPlanId: (row.approved_plan_id as string | null) ?? null,
             approvedBy: (row.approved_by as string | null) ?? null,
             version: Number(row.version),
-            createdAt: row.created_at as Date,
-            updatedAt: row.updated_at as Date,
+            createdAt:
+                row.created_at instanceof Date
+                    ? row.created_at
+                    : new Date(String(row.created_at)),
+            updatedAt:
+                row.updated_at instanceof Date
+                    ? row.updated_at
+                    : new Date(String(row.updated_at)),
         };
     }
 
