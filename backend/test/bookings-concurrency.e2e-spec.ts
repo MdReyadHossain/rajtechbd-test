@@ -251,4 +251,62 @@ describe('Milestone 3 Concurrency, Rollback & Idempotency (PostgreSQL Integratio
         expect(replayAudits.status).toBe(200);
         expect(replayAudits.body).toHaveLength(19);
     }, 30000);
+
+    it('(d) 100 concurrent bookings and 10-way final-1-pallet race never oversell or throw 500s', async () => {
+        const trucksRes = await request(app.getHttpServer()).get('/api/trucks');
+        const trkFrz02 = (trucksRes.body as TruckDto[]).find((t) => t.code === 'TRK-FRZ-02')!;
+        expect(trkFrz02.availablePallets).toBe(12);
+
+        // 1. 100 concurrent bookings for 11 of the 12 slots (leaving 1 slot for the last-slot race)
+        // First reserve 11 via 100 concurrent 1-pallet requests after pre-booking 0 -> wait: let's drain 11 first, or run 100 against 12 slots, then reset for 10-way final-1-pallet race!
+        const surge100 = await Promise.all(
+            Array.from({ length: 100 }, (_, idx) =>
+                request(app.getHttpServer())
+                    .post('/api/bookings')
+                    .set('Idempotency-Key', `surge-100-req-${idx}`)
+                    .send({
+                        cargoType: 'High-Volume Vaccine Surge',
+                        tempZone: TempZone.FROZEN_MINUS_20,
+                        actor: `ERP-100-${idx}`,
+                        legs: [{ truckId: trkFrz02.id, pallets: 1 }],
+                    }),
+            ),
+        );
+        expect(surge100.filter((r) => r.status >= 500)).toHaveLength(0);
+        expect(surge100.filter((r) => r.status === 201)).toHaveLength(12);
+        expect(surge100.filter((r) => r.status === 409)).toHaveLength(88);
+
+        // 2. Final-1-pallet 10-way race on TRK-FRZ-04 (10 capacity -> drain 9 -> race 10 requests for final 1 slot)
+        const trkFrz04 = (trucksRes.body as TruckDto[]).find((t) => t.code === 'TRK-FRZ-04')!;
+        expect(trkFrz04.availablePallets).toBe(10);
+
+        const drain9 = await request(app.getHttpServer())
+            .post('/api/bookings')
+            .set('Idempotency-Key', 'drain-9-of-10')
+            .send({
+                cargoType: 'Pre-Fill Frozen Lot',
+                tempZone: TempZone.FROZEN_MINUS_20,
+                legs: [{ truckId: trkFrz04.id, pallets: 9 }],
+            });
+        expect(drain9.status).toBe(201);
+
+        const lastSlotRace = await Promise.all(
+            Array.from({ length: 10 }, (_, idx) =>
+                request(app.getHttpServer())
+                    .post('/api/bookings')
+                    .set('Idempotency-Key', `last-slot-race-${idx}`)
+                    .send({
+                        cargoType: 'Final Slot Contender',
+                        tempZone: TempZone.FROZEN_MINUS_20,
+                        legs: [{ truckId: trkFrz04.id, pallets: 1 }],
+                    }),
+            ),
+        );
+        expect(lastSlotRace.filter((r) => r.status === 201)).toHaveLength(1);
+        expect(lastSlotRace.filter((r) => r.status === 409)).toHaveLength(9);
+
+        const checkAfter = await request(app.getHttpServer()).get('/api/trucks');
+        const updatedFrz04 = (checkAfter.body as TruckDto[]).find((t) => t.code === 'TRK-FRZ-04')!;
+        expect(updatedFrz04.availablePallets).toBe(0);
+    }, 45000);
 });

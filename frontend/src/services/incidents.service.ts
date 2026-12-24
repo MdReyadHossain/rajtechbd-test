@@ -16,7 +16,7 @@ export const IncidentsService = {
         payload: {
             truckId: string;
             currentTempC: number;
-            alertType?: 'COOLING_FAILURE';
+            alertType?: 'COOLING_FAILURE' | 'SEVERE_DELAY' | 'BREAKDOWN';
             remainingSpoilageMinutes?: number;
             actor?: string;
         },

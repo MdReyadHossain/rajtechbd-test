@@ -5299,6 +5299,201 @@ node "C:\Users\Reyad\.gemini\antigravity\brain\6c9af48e-2d5f-47ef-8853-d5187b436
 
 ### Agent Final Response Summary
 
-Backend and frontend linters (`0` warnings), builds, all unit and frontend integration suites, and the clean-slate Docker rebuild (`docker compose down -v && docker compose up --build`) have already passed and all three containers are healthy. The pipeline is now completing the live PostgreSQL integration/E2E and Chrome browser E2E suites.
+I inspected every file across `backend/`, `frontend/`, `docs/`, [README.md](file:///d:/My%20Work/rajtech-task/README.md), and [testcase.md](file:///d:/My%20Work/rajtech-task/testcase.md), resolved every code, concurrency, UX, lint, and documentation issue discovered, and verified the full stack end-to-end.
+
+---
+
+### 1. All Issues Discovered & Resolved
+
+#### Backend (`backend/`)
+1. **Broken ESLint 9 Configuration ([eslint.config.mjs](file:///d:/My%20Work/rajtech-task/backend/eslint.config.mjs), [backend/package.json](file:///d:/My%20Work/rajtech-task/backend/package.json), [iot-alert.dto.ts](file:///d:/My%20Work/rajtech-task/backend/src/modules/incidents/DTOs/iot-alert.dto.ts)):**
+   - *Issue:* `backend/eslint.config.mjs` contained a legacy React ESLint 8 `.eslintrc` object (`root: true`, `plugin:react/*`), causing `npm run lint` to crash with exit code `2`.
+   - *Fix:* Replaced with a NestJS + TypeScript + Jest ESLint 9 flat config and fixed the `prefer-as-const` literal annotation in `IotAlertDto`. `npm run lint` (`--max-warnings 0`) now passes with **0 errors and 0 warnings**.
+2. **Unhandled `500` on Duplicate Shipment `referenceCode` ([bookings.service.ts](file:///d:/My%20Work/rajtech-task/backend/src/modules/bookings/bookings.service.ts)):**
+   - *Issue:* Submitting an optional `referenceCode` that already existed in `shipments` threw a raw TypeORM PostgreSQL `23505` error (`500 Internal Server Error`).
+   - *Fix:* Converted PostgreSQL `23505` collisions into a clean `409 Conflict` (`DUPLICATE_REFERENCE_CODE`) with full transaction rollback, independent `BOOKING_REJECTED` audit logging, and idempotency caching.
+3. **Cross-Endpoint `Idempotency-Key` Replay Leak ([idempotency.service.ts](file:///d:/My%20Work/rajtech-task/backend/src/modules/bookings/idempotency/idempotency.service.ts)):**
+   - *Issue:* Reusing an `Idempotency-Key` created on `POST /api/bookings` against `POST /api/iot/alerts` would replay the booking payload on the IoT endpoint.
+   - *Fix:* Added an endpoint equality check on cached keys, returning `409 Conflict` (`IDEMPOTENCY_KEY_ENDPOINT_MISMATCH`) when reused across different endpoints.
+4. **Stage 3 Expired Spoilage Window Commit Guard ([incidents.service.ts](file:///d:/My%20Work/rajtech-task/backend/src/modules/incidents/incidents.service.ts), [incidents.repository.ts](file:///d:/My%20Work/rajtech-task/backend/src/modules/incidents/incidents.repository.ts)):**
+   - *Issue:* Approving a rescue plan after the cargo's remaining spoilage window had already elapsed (`APR-09` in `testcase.md`) was not re-checked at commit time, and raw SQL `RETURNING *` timestamps in `tryOptimisticApprove` were unnormalized.
+   - *Fix:* Normalized `createdAt`/`updatedAt` `Date` parsing in `tryOptimisticApprove` and added a Stage 3 spoilage-deadline guard (`RESCUE_SPOILAGE_WINDOW_EXPIRED`, `409 Conflict`) that rolls back the approval atomically and logs `RESCUE_COMMIT_REJECTED`.
+
+#### Frontend (`frontend/`)
+5. **Inline Form Validation in Booking Drawer ([ManualBookingDrawer.tsx](file:///d:/My%20Work/rajtech-task/frontend/src/components/ManualBookingDrawer.tsx)):**
+   - *Issue:* Clearing or entering `0`/negative values in pallet or spoilage inputs (`UI-07` in `testcase.md`) relied on browser-native validation or coerced empty inputs to `0`.
+   - *Fix:* Added explicit client-side validation with a clear `<Alert severity="warning">` banner before dispatching `createBooking`.
+6. **Empty-Truck Triage & Countdown Expiry UX ([EmergencyTriagePanel.tsx](file:///d:/My%20Work/rajtech-task/frontend/src/components/EmergencyTriagePanel.tsx)):**
+   - *Issue:* Triggering a cooling failure on an active truck carrying `0` pallets showed a misleading `"No feasible safe rescue plan"` warning, and an expired timer showed `00m 00s` without indicating expiry (`UI-09`).
+   - *Fix:* Added an informational alert when `distressedPallets === 0` and explicit `Expired (00m 00s)` display at zero.
+7. **Toast Auto-Dismiss Timer Reset Bug ([ToastContainer.tsx](file:///d:/My%20Work/rajtech-task/frontend/src/components/ToastContainer.tsx)):**
+   - *Issue:* Arriving notifications reset the 6-second timeout on all already-visible notifications.
+   - *Fix:* Switched to an independent per-toast timer `Map` via `useRef` with clean unmount teardown.
+8. **Seed Audit Entity & New Reason Labels ([uiFormatters.ts](file:///d:/My%20Work/rajtech-task/frontend/src/utils/uiFormatters.ts)):**
+   - *Issue:* Initial seed rows (`DATABASE` / `COLDCHAIN_SEED`) rendered `Database · #COLDCHAI`.
+   - *Fix:* Mapped `DATABASE` + `COLDCHAIN_SEED` → `System · Fleet Dataset` and added clean labels for all new reason codes.
+
+#### Documentation ([README.md](file:///d:/My%20Work/rajtech-task/README.md))
+9. **Spec Discrepancies Flagged in [testcase.md](file:///d:/My%20Work/rajtech-task/testcase.md):**
+   - Updated post-approval incident status in `README.md` from `'RESOLVED'` to `'RESCUE_DISPATCHED'` and `GET /api/audit-logs` query parameters to `eventType, entityType, limit` to match the schema and implementation.
+
+---
+
+### 2. Full End-to-End Verification Results
+
+| Layer | Command | Result |
+| --- | --- | --- |
+| **Backend ESLint** | `cd backend && npm run lint` | **PASS** (`0` errors, `0` warnings) |
+| **Backend Build** | `cd backend && npm run build` | **PASS** (`0` TypeScript errors) |
+| **Backend Unit Tests** | `cd backend && npm run test:unit` | **PASS** (`14/14` suites, `34/34` tests) |
+| **Frontend TypeScript** | `cd frontend && npx tsc --noEmit` | **PASS** (`0` errors) |
+| **Frontend ESLint** | `cd frontend && npm run lint` | **PASS** (`0` errors, `0` warnings) |
+| **Frontend Unit Tests** | `cd frontend && npm run test:unit` | **PASS** (`4/4` suites, `19/19` tests) |
+| **Frontend Integration Tests** | `cd frontend && npm run test:integration` | **PASS** (`1/1` suite, `2/2` full Redux-Saga workflow tests) |
+| **Clean-Slate Docker Stack** | `docker compose down -v && docker compose up --build -d` | **PASS** (all 3 containers healthy, migrations + seed applied automatically) |
+| **Backend Postgres Integration** | `cd backend && npm run test:integration` | **PASS** (`1/1` suite, `6/6` tests — incl. duplicate `referenceCode`, cross-endpoint key guard, 20 concurrent unique-key IoT alerts, expired spoilage guard, DB constraints, and live SSE) |
+| **Backend Full E2E** | `cd backend && npm run test:e2e` | **PASS** (`3/3` suites, `13/13` tests) |
+| **Frontend Live Chrome E2E** | `cd frontend && npm run test:e2e` | **PASS** (all 4 scenarios, manual drawer + replay, all audit filters, `0` UI dev-text violations, `jsExceptions: []`, `consoleErrors: []`) |
+
+---
+
+## Turn 19 — User Prompt (2026-12-24T17:46:21Z)
+
+````markdown
+@[d:\My Work\rajtech-task\docs\assignment.pdf] Analyze this assignment PDF file and check every feature mentioned in this assignment PDF file. Cross-check from this assignment PDF to the frontend and backend application developments I have developed. Everything should match with these requirements, which are given from the HR department of a company where I have applied. Check every single feature, every single logic, and every corner of the frontend and backend system with the PDF file. Also, check the testcase.md file; if any update is needed, update it as well. 
+````
+
+### Executed Shell Commands
+
+- `2026-12-24T17:49:21Z` — **Run full HR assignment verification and all test suites**
+```powershell
+$ErrorActionPreference = 'Continue'
+
+Write-Host "=== 1. Ensure Docker Engine is Ready ==="
+docker info > $null 2>&1
+if ($LASTEXITCODE -ne 0) {
+  Write-Host "Starting Docker Desktop..."
+  docker desktop start
+  $ready = $false
+  for ($i = 0; $i -lt 35; $i++) {
+    Start-Sleep -Seconds 3
+    docker info > $null 2>&1
+    if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+  }
+  if (-not $ready) { Write-Error "Docker engine failed to start"; exit 1 }
+}
+
+Write-Host "=== 2. Backend Lint, Build & Unit Tests ==="
+Push-Location "d:\My Work\rajtech-task\backend"
+npm run lint
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend lint failed"; exit 1 }
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend build failed"; exit 1 }
+npm run test:unit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend unit tests failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 3. Frontend Typecheck, Lint, Unit + Integration Tests & Production Build ==="
+Push-Location "d:\My Work\rajtech-task\frontend"
+npx tsc --noEmit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend tsc failed"; exit 1 }
+npm run lint
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend lint failed"; exit 1 }
+npm run test:unit
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend unit tests failed"; exit 1 }
+npm run test:integration
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend integration tests failed"; exit 1 }
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend build failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 4. Clean-Slate Docker Build & Boot + DEP-04 Idempotent Restart Verification ==="
+docker compose down -v
+if ($LASTEXITCODE -ne 0) { Write-Error "docker compose down -v failed"; exit 1 }
+docker compose up --build -d
+if ($LASTEXITCODE -ne 0) { Write-Error "docker compose up --build -d failed"; exit 1 }
+
+$healthy = $false
+for ($i = 0; $i -lt 35; $i++) {
+  Start-Sleep -Seconds 2
+  try {
+    $h = Invoke-RestMethod -Uri "http://127.0.0.1:5173/api/health" -TimeoutSec 3 -ErrorAction Stop
+    if ($h.status -eq "ok") { $healthy = $true; break }
+  } catch {}
+}
+if (-not $healthy) { Write-Error "Initial Docker stack failed healthcheck"; exit 1 }
+
+# DEP-04: Restart backend container and verify zero duplicate seed rows
+docker compose restart backend
+if ($LASTEXITCODE -ne 0) { Write-Error "docker compose restart backend failed"; exit 1 }
+$healthyAfterRestart = $false
+for ($i = 0; $i -lt 25; $i++) {
+  Start-Sleep -Seconds 2
+  try {
+    $h = Invoke-RestMethod -Uri "http://127.0.0.1:5173/api/health" -TimeoutSec 3 -ErrorAction Stop
+    if ($h.status -eq "ok") { $healthyAfterRestart = $true; break }
+  } catch {}
+}
+if (-not $healthyAfterRestart) { Write-Error "Backend failed healthcheck after restart"; exit 1 }
+$hubsAfterRestart = Invoke-RestMethod -Uri "http://127.0.0.1:5173/api/hubs"
+$trucksAfterRestart = Invoke-RestMethod -Uri "http://127.0.0.1:5173/api/trucks"
+Write-Host "After backend restart -> Hubs:" $hubsAfterRestart.Count "Trucks:" $trucksAfterRestart.Count
+if ($hubsAfterRestart.Count -ne 4 -or $trucksAfterRestart.Count -ne 8) {
+  Write-Error "Restart idempotency failed!"
+  exit 1
+}
+
+Write-Host "=== 5. Backend PostgreSQL Integration & Full Concurrency/Race E2E Suites ==="
+Push-Location "d:\My Work\rajtech-task\backend"
+$env:DB_HOST = "127.0.0.1"
+$env:DB_PORT = "5433"
+npm run test:integration
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend integration tests failed"; exit 1 }
+npm run test:e2e
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Backend E2E tests failed"; exit 1 }
+Pop-Location
+
+Write-Host "=== 6. Frontend Live Chrome E2E Suite ==="
+Push-Location "d:\My Work\rajtech-task\frontend"
+npm run test:e2e
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Frontend live browser E2E failed"; exit 1 }
+Pop-Location
+
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5173/api/admin/reset" | ConvertTo-Json -Compress
+Write-Host "ALL HR ASSIGNMENT & TESTCASE.MD VERIFICATIONS PASSED!"
+
+```
+- `2026-12-24T17:56:51Z` — **Check backend src for Promise.all on transactional EntityManager**
+```powershell
+Get-ChildItem -Path "d:\My Work\rajtech-task\backend\src" -Recurse -File | Select-String -Pattern "Promise\.all"
+```
+- `2026-12-24T17:58:16Z` — **Refresh git-log.md and verify repository status**
+```powershell
+node "C:\Users\Reyad\.gemini\antigravity\brain\6c9af48e-2d5f-47ef-8853-d5187b4362d0\scratch\export_git_log.js"
+git status -sb
+```
+
+### Files Created / Modified
+
+- `write_file` `.gitattributes`
+- `edit_file` `backend\src\modules\incidents\DTOs\iot-alert.dto.ts`
+- `edit_file` `frontend\src\services\incidents.service.ts`
+- `edit_file` `frontend\src\state\features\incidents\incidents.saga.ts`
+- `edit_file` `README.md`
+- `edit_file` `.gitignore`
+- `edit_file` `backend\test\bookings-concurrency.e2e-spec.ts`
+- `edit_file` `backend\test\incidents-rescue-race.e2e-spec.ts`
+- `edit_file` `backend\test\api-contracts-and-sse.integration-spec.ts`
+- `write_file` `testcase.md`
+
+### Agent Final Response Summary
+
+I have analyzed both pages of [assignment.pdf](file:///d:/My%20Work/rajtech-task/docs/assignment.pdf) line by line and cross-checked every business requirement, scope constraint, and HR submission rule against the backend, frontend, documentation, and [testcase.md](file:///d:/My%20Work/rajtech-task/testcase.md):
+
+1. **Extended Disruption Alert Types ([iot-alert.dto.ts](file:///d:/My%20Work/rajtech-task/backend/src/modules/incidents/DTOs/iot-alert.dto.ts) & [incidents.saga.ts](file:///d:/My%20Work/rajtech-task/frontend/src/state/features/incidents/incidents.saga.ts)):** Added explicit support for `SEVERE_DELAY` (traffic delays pushing cargo toward its spoilage window) and `BREAKDOWN` alongside `COOLING_FAILURE` to match §01 and §03.3 of the HR brief, plus visible UI feedback when repeated sensor alerts merge into an active open incident.
+2. **Expanded Automated Coverage for All [testcase.md](file:///d:/My%20Work/rajtech-task/testcase.md) Scenarios:** Added automated PostgreSQL integration and E2E tests for `CON-02` (100 concurrent bookings), `CON-03` (10-way final-1-pallet race), `APR-03` (same-plan simultaneous race), `APR-05` (re-approving a dispatched incident at v2), `APR-08` (2-truck split rescue partial failure rollback), `APR-10` (mismatched rescue plan rejection), `DB-05/06/07/09` (all database `CHECK`/PK/partial-index boundaries), `IDM-04` (idempotent failure replay), `AUD-03` (append-only `404` on `PUT`/`PATCH`/`DELETE`), and `DEP-04` (`docker compose restart backend` seed idempotency).
+3. **Git Checkout & Submission Guards ([.gitattributes](file:///d:/My%20Work/rajtech-task/.gitattributes), [.gitignore](file:///d:/My%20Work/rajtech-task/.gitignore), [README.md](file:///d:/My%20Work/rajtech-task/README.md)):** Enforced LF line endings on `*.sh`, ignored archive files (`*.zip`, `*.tar.gz`, `*.rar`, `*.7z`), and aligned the top of `README.md` with the post-`git pull` single-command instruction in §05 of the PDF.
+
+The complete verification pipeline is running now; once every suite passes, I will update [testcase.md](file:///d:/My%20Work/rajtech-task/testcase.md) with the verified results and resolved specification notes.
 
 ---

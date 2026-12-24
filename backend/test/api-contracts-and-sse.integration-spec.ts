@@ -177,9 +177,9 @@ describe('API Validation, Database Invariants, SSE & OpenAPI Integration Tests',
         ).rejects.toThrow();
 
         // 3. Partial unique index idx_one_open_incident_per_truck prevents two OPEN rows for same truck
-        await dataSource.query(
+        const inserted = await dataSource.query(
             `INSERT INTO cooling_incidents (truck_id, reported_temp_c, remaining_spoilage_minutes, distressed_pallets, status, version)
-             VALUES ($1, -4.0, 45, 4, 'OPEN', 1)`,
+             VALUES ($1, -4.0, 45, 4, 'OPEN', 1) RETURNING id`,
             [trk.id],
         );
         await expect(
@@ -189,6 +189,84 @@ describe('API Validation, Database Invariants, SSE & OpenAPI Integration Tests',
                 [trk.id],
             ),
         ).rejects.toThrow();
+
+        // 4. DB-09: Once first incident moves to RESCUE_DISPATCHED, a new OPEN incident on that truck succeeds
+        await dataSource.query(
+            `UPDATE cooling_incidents SET status = 'RESCUE_DISPATCHED' WHERE id = $1`,
+            [inserted[0].id],
+        );
+        const secondOpen = await dataSource.query(
+            `INSERT INTO cooling_incidents (truck_id, reported_temp_c, remaining_spoilage_minutes, distressed_pallets, status, version)
+             VALUES ($1, -2.5, 35, 4, 'OPEN', 1) RETURNING id`,
+            [trk.id],
+        );
+        expect(secondOpen).toHaveLength(1);
+
+        // 5. DB-05, DB-06, DB-07: total_capacity <= 0, 0-pallet shipment/allocation, and duplicate idempotency key all fail at DB level
+        await expect(
+            dataSource.query(`UPDATE trucks SET total_capacity = 0 WHERE id = $1`, [trk.id]),
+        ).rejects.toThrow();
+        await expect(
+            dataSource.query(
+                `INSERT INTO shipments (reference_code, cargo_type, temp_zone, total_pallets, spoilage_window_minutes)
+                 VALUES ('SHP-ZERO', 'Bad', 'FROZEN_MINUS_20', 0, 60)`,
+            ),
+        ).rejects.toThrow();
+        await dataSource.query(
+            `INSERT INTO idempotency_keys (key, endpoint, status) VALUES ('pk-dup-check', 'POST /api/bookings', 'IN_PROGRESS')`,
+        );
+        await expect(
+            dataSource.query(
+                `INSERT INTO idempotency_keys (key, endpoint, status) VALUES ('pk-dup-check', 'POST /api/bookings', 'IN_PROGRESS')`,
+            ),
+        ).rejects.toThrow();
+    });
+
+    it('enforces append-only audit trail (AUD-03) and replays rejected failure responses idempotently (IDM-04)', async () => {
+        // AUD-03: No PUT, PATCH, or DELETE operations exist on /api/audit-logs
+        const [putRes, patchRes, delRes] = await Promise.all([
+            request(app.getHttpServer()).put('/api/audit-logs').send({}),
+            request(app.getHttpServer()).patch('/api/audit-logs').send({}),
+            request(app.getHttpServer()).delete('/api/audit-logs'),
+        ]);
+        expect(putRes.status).toBe(404);
+        expect(patchRes.status).toBe(404);
+        expect(delRes.status).toBe(404);
+
+        // IDM-04: Failed booking is cached under its Idempotency-Key and replayed as the original failure without re-running
+        const trucksRes = await request(app.getHttpServer()).get('/api/trucks');
+        const trkFrz04 = trucksRes.body.find(
+            (t: { code: string }) => t.code === 'TRK-FRZ-04',
+        );
+        const failKey = 'idm-failure-replay-key-1';
+        const firstFail = await request(app.getHttpServer())
+            .post('/api/bookings')
+            .set('Idempotency-Key', failKey)
+            .send({
+                cargoType: 'Oversized Batch',
+                tempZone: TempZone.FROZEN_MINUS_20,
+                legs: [{ truckId: trkFrz04.id, pallets: 25 }], // capacity is 10 -> 409
+            });
+        expect(firstFail.status).toBe(409);
+        expect(firstFail.headers['x-idempotent-replay']).toBeUndefined();
+
+        // Retry same key with a small 1-pallet payload -> must replay cached 409 without deducting pallets!
+        const replayedFail = await request(app.getHttpServer())
+            .post('/api/bookings')
+            .set('Idempotency-Key', failKey)
+            .send({
+                cargoType: 'Small Batch',
+                tempZone: TempZone.FROZEN_MINUS_20,
+                legs: [{ truckId: trkFrz04.id, pallets: 1 }],
+            });
+        expect(replayedFail.status).toBe(409);
+        expect(replayedFail.headers['x-idempotent-replay']).toBe('true');
+
+        const afterTrucks = await request(app.getHttpServer()).get('/api/trucks');
+        expect(
+            afterTrucks.body.find((t: { code: string }) => t.code === 'TRK-FRZ-04')
+                .availablePallets,
+        ).toBe(10);
     });
 
     it('handles duplicate shipment referenceCode (409), cross-endpoint Idempotency-Key reuse (409), 20 concurrent unique-key IoT alerts, and expired spoilage window approval guard (409)', async () => {

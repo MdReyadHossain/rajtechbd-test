@@ -27,13 +27,14 @@ export class IotAlertDto {
     currentTempC!: number;
 
     @ApiPropertyOptional({
-        description: 'Type of inbound IoT alert',
-        enum: ['COOLING_FAILURE'],
+        description:
+            'Type of inbound disruption alert (mid-route cooling failure, severe traffic delay toward spoilage window, or mechanical breakdown)',
+        enum: ['COOLING_FAILURE', 'SEVERE_DELAY', 'BREAKDOWN'],
         default: 'COOLING_FAILURE',
     })
     @IsOptional()
-    @IsIn(['COOLING_FAILURE'])
-    alertType?: 'COOLING_FAILURE';
+    @IsIn(['COOLING_FAILURE', 'SEVERE_DELAY', 'BREAKDOWN'])
+    alertType?: 'COOLING_FAILURE' | 'SEVERE_DELAY' | 'BREAKDOWN';
 
     @ApiPropertyOptional({
         description:

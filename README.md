@@ -1,12 +1,14 @@
 # Real-Time B2B Cold-Chain Cargo Capacity & Emergency Re-allocation Platform
 
-## Quick Start (Single-Command Docker Build & Run)
+## Quick Start (Single Docker Build & Run Command)
+
+Immediately after `git pull` (or `git clone`), build and start the entire system (PostgreSQL 16, automatic TypeORM migrations, idempotent seed data, NestJS backend, and React Operations Console) with a single command and zero manual local setup:
 
 ```bash
 docker compose up --build
 ```
 
-Clean-room rebuild (wipes database volume, runs all TypeORM migrations, and re-seeds automatically):
+Clean-slate volume reset & rebuild:
 
 ```bash
 docker compose down -v && docker compose up --build

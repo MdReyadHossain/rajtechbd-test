@@ -306,4 +306,144 @@ describe('Milestone 4 Cooling Failures, Local AI Rescue & Dispatcher Override Ra
         expect(fallbackApprove.status).toBe(200);
         expect(fallbackApprove.body.newVersion).toBe(2);
     }, 30000);
+
+    it('handles same-plan race (APR-03), re-approval at v2 (APR-05), 2-truck split rescue partial failure (APR-08), mismatched plan ID (APR-10), and SEVERE_DELAY alerts', async () => {
+        const trucksRes = await request(app.getHttpServer()).get('/api/trucks');
+        const trucks = trucksRes.body as TruckDto[];
+        const trkChl01 = trucks.find((t) => t.code === 'TRK-CHL-01')!; // 5 pallets aboard
+
+        // 1. Trigger SEVERE_DELAY alert (traffic delay pushing cargo toward spoilage window)
+        const delayAlert = await request(app.getHttpServer())
+            .post('/api/iot/alerts')
+            .set('Idempotency-Key', 'severe-delay-chl01-1')
+            .send({
+                truckId: trkChl01.id,
+                currentTempC: 7.4,
+                alertType: 'SEVERE_DELAY',
+                remainingSpoilageMinutes: 45,
+            });
+        expect(delayAlert.status).toBe(201);
+        const incident1 = delayAlert.body.incident as IncidentDto;
+        const samePlan = incident1.rescuePlans[0];
+
+        // 2. APR-10: Approving with an unknown/mismatched rescuePlanId returns 422 without changing state
+        const wrongPlanRes = await request(app.getHttpServer())
+            .post(`/api/incidents/${incident1.id}/approve`)
+            .send({
+                rescuePlanId: '00000000-0000-4000-8000-000000000999',
+                expectedVersion: 1,
+                dispatcherName: 'Dispatcher Alpha',
+            });
+        expect(wrongPlanRes.status).toBe(422);
+
+        // 3. APR-03: Two simultaneous approvals of the EXACT SAME plan -> 1x 200, 1x 409, pallets deducted once
+        const rescueTruckId = samePlan.allocationsJson[0].truckId;
+        const capBefore = trucks.find((t) => t.id === rescueTruckId)!.availablePallets;
+
+        const [sameA, sameB] = await Promise.all([
+            request(app.getHttpServer())
+                .post(`/api/incidents/${incident1.id}/approve`)
+                .send({
+                    rescuePlanId: samePlan.id,
+                    expectedVersion: 1,
+                    dispatcherName: 'Dispatcher Alpha',
+                }),
+            request(app.getHttpServer())
+                .post(`/api/incidents/${incident1.id}/approve`)
+                .send({
+                    rescuePlanId: samePlan.id,
+                    expectedVersion: 1,
+                    dispatcherName: 'Dispatcher Beta',
+                }),
+        ]);
+        expect([sameA.status, sameB.status].sort()).toEqual([200, 409]);
+
+        const afterSameRace = await request(app.getHttpServer()).get('/api/trucks');
+        const rescueTruckAfter = (afterSameRace.body as TruckDto[]).find(
+            (t) => t.id === rescueTruckId,
+        )!;
+        expect(rescueTruckAfter.availablePallets).toBe(capBefore - 5);
+
+        // 4. APR-05: Approving an already-dispatched incident again EVEN with expectedVersion: 2 -> 409 Conflict
+        const reApproveAtV2 = await request(app.getHttpServer())
+            .post(`/api/incidents/${incident1.id}/approve`)
+            .send({
+                rescuePlanId: samePlan.id,
+                expectedVersion: 2,
+                dispatcherName: 'Dispatcher Gamma',
+            });
+        expect(reApproveAtV2.status).toBe(409);
+
+        // 5. APR-08: Force a 2-truck split rescue plan on Frozen fleet, drain leg 2, and prove leg 1 is 100% untouched on rollback
+        await request(app.getHttpServer()).post('/api/admin/reset');
+        const freshTrucksRes = await request(app.getHttpServer()).get('/api/trucks');
+        const freshTrucks = freshTrucksRes.body as TruckDto[];
+        const frz01 = freshTrucks.find((t) => t.code === 'TRK-FRZ-01')!; // 6 distressed pallets
+        const frz02 = freshTrucks.find((t) => t.code === 'TRK-FRZ-02')!; // 12 avail -> leave 4
+        const frz03 = freshTrucks.find((t) => t.code === 'TRK-FRZ-03')!; // 12 avail -> leave 4
+        const frz04 = freshTrucks.find((t) => t.code === 'TRK-FRZ-04')!; // 10 avail -> leave 0
+
+        await request(app.getHttpServer())
+            .post('/api/bookings')
+            .set('Idempotency-Key', 'prep-split-rescue-drain')
+            .send({
+                cargoType: 'Capacity Tightener',
+                tempZone: TempZone.FROZEN_MINUS_20,
+                legs: [
+                    { truckId: frz02.id, pallets: 8 },
+                    { truckId: frz03.id, pallets: 8 },
+                    { truckId: frz04.id, pallets: 10 },
+                ],
+            });
+
+        // Now no single frozen truck can hold 6 pallets (frz02=4, frz03=4, frz04=0) -> planner must generate a 2-truck split plan!
+        const splitAlert = await request(app.getHttpServer())
+            .post('/api/iot/alerts')
+            .set('Idempotency-Key', 'split-rescue-alert-1')
+            .send({
+                truckId: frz01.id,
+                currentTempC: -3.2,
+                alertType: 'BREAKDOWN',
+            });
+        expect(splitAlert.status).toBe(201);
+        const splitIncident = splitAlert.body.incident as IncidentDto;
+        const splitPlan = splitIncident.rescuePlans.find(
+            (p) => p.allocationsJson.length === 2,
+        )!;
+        expect(splitPlan).toBeDefined();
+
+        // Drain 3 pallets from the second leg of the split rescue plan so leg 1 fits (4) but leg 2 fails!
+        const leg1Id = splitPlan.allocationsJson[0].truckId;
+        const leg2Id = splitPlan.allocationsJson[1].truckId;
+        await request(app.getHttpServer())
+            .post('/api/bookings')
+            .set('Idempotency-Key', 'drain-split-rescue-leg2')
+            .send({
+                cargoType: 'Late Competing Booking',
+                tempZone: TempZone.FROZEN_MINUS_20,
+                legs: [{ truckId: leg2Id, pallets: 3 }],
+            });
+
+        const midCheck = await request(app.getHttpServer()).get('/api/trucks');
+        const leg1CapBefore = (midCheck.body as TruckDto[]).find((t) => t.id === leg1Id)!.availablePallets;
+        const leg2CapBefore = (midCheck.body as TruckDto[]).find((t) => t.id === leg2Id)!.availablePallets;
+
+        const failedSplitApprove = await request(app.getHttpServer())
+            .post(`/api/incidents/${splitIncident.id}/approve`)
+            .send({
+                rescuePlanId: splitPlan.id,
+                expectedVersion: 1,
+                dispatcherName: 'Dispatcher SplitGuard',
+            });
+        expect(failedSplitApprove.status).toBe(409);
+        expect(failedSplitApprove.body.reasonCode).toBe('RESCUE_INSUFFICIENT_CAPACITY');
+
+        const afterSplitFail = await request(app.getHttpServer()).get('/api/trucks');
+        expect(
+            (afterSplitFail.body as TruckDto[]).find((t) => t.id === leg1Id)!.availablePallets,
+        ).toBe(leg1CapBefore);
+        expect(
+            (afterSplitFail.body as TruckDto[]).find((t) => t.id === leg2Id)!.availablePallets,
+        ).toBe(leg2CapBefore);
+    }, 35000);
 });

@@ -57,14 +57,24 @@ function* triggerCoolingFailureSaga(
         if (res.status === 201 || res.status === 200) {
             const plansCount = res.data.incident?.rescuePlans?.length ?? 0;
             const planLabel = plansCount === 1 ? 'rescue plan' : 'rescue plans';
-            const summaryText = `${truckCode} flagged Cooling Failure (${currentTempC}°C) · ${plansCount} ranked AI ${planLabel} ready`;
+            const summaryText = res.data.deduplicated
+                ? `${truckCode} sensor retry merged (${currentTempC}°C) · Active incident preserved with ${plansCount} ranked AI ${planLabel}`
+                : `${truckCode} flagged Cooling Failure (${currentTempC}°C) · ${plansCount} ranked AI ${planLabel} ready`;
             yield* put(triggerCoolingFailureSuccess(summaryText));
             yield* put(resetRunOverrideRace());
             yield* put(
                 showWarningSnackbar({
-                    title: `Cooling Failure: ${truckCode}`,
-                    message: `Local AI Planner generated ${plansCount} safety-verified ${planLabel}.`,
-                    badge: res.isIdempotentReplay ? 'Safe Replay' : 'Triage Ready',
+                    title: res.data.deduplicated
+                        ? `Duplicate Alert Merged: ${truckCode}`
+                        : `Cooling Failure: ${truckCode}`,
+                    message: res.data.deduplicated
+                        ? `Updated telemetry on existing open incident without creating a duplicate emergency.`
+                        : `Local AI Planner generated ${plansCount} safety-verified ${planLabel}.`,
+                    badge: res.isIdempotentReplay
+                        ? 'Safe Replay'
+                        : res.data.deduplicated
+                          ? 'Duplicate Merged'
+                          : 'Triage Ready',
                 }),
             );
         } else {

@@ -52,7 +52,7 @@ backend/.eslintcache
 backend/tmp/
 backend/temp/
 
-# Editor & OS files
+# Editor, OS & Archive files (never commit compressed archives)
 .vscode/*
 !.vscode/extensions.json
 .idea/
@@ -64,3 +64,8 @@ Desktop.ini
 *.njsproj
 *.sln
 *.sw?
+*.zip
+*.tar.gz
+*.tgz
+*.rar
+*.7z
